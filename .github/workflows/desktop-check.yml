@@ -1,0 +1,33 @@
+name: Desktop portability check
+on:
+  push:
+    branches: [verify/macos-desktop]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2887ff6810144de3a92a0a03013781f77fb1a03c
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Build desktop application
+        shell: bash
+        run: ./gradlew --configure-on-demand --max-workers=3 :desktopApp:compileKotlin :desktopApp:createDistributable
+      - name: Desktop tests
+        shell: bash
+        run: ./gradlew --configure-on-demand --max-workers=3 :desktopApp:test
+
