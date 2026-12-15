@@ -1,21 +1,31 @@
-name: Desktop portability check
+name: Compare Windows desktop tests
 on:
   push:
     branches: [verify/macos-desktop]
 permissions:
   contents: read
 jobs:
-  desktop:
+  compare:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - label: Upstream with bundled libmpv
+            ref: f6b874d97a3bc68c48fcb52da6d6cc647e1f9948
+            bundle: true
+          - label: macOS branch with bundled libmpv
+            ref: 2887ff6810144de3a92a0a03013781f77fb1a03c
+            bundle: true
+          - label: macOS branch on a clean checkout
+            ref: 2887ff6810144de3a92a0a03013781f77fb1a03c
+            bundle: false
+    name: ${{ matrix.label }}
+    runs-on: windows-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 2887ff6810144de3a92a0a03013781f77fb1a03c
+          ref: ${{ matrix.ref }}
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -25,9 +35,24 @@ jobs:
         with:
           cache-read-only: true
       - name: Build desktop application
+        if: matrix.bundle
         shell: bash
         run: ./gradlew --configure-on-demand --max-workers=3 :desktopApp:compileKotlin :desktopApp:createDistributable
       - name: Desktop tests
         shell: bash
-        run: ./gradlew --configure-on-demand --max-workers=3 :desktopApp:test
-
+        run: ./gradlew --configure-on-demand --max-workers=3 :desktopApp:test :desktopApp:compileKotlin
+      - name: Report test counts and failures
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          suites = [ET.parse(p).getroot() for p in Path("desktopApp/build/test-results/test").glob("TEST-*.xml")]
+          print({k: sum(int(s.get(k, "0")) for s in suites) for k in ("tests", "skipped", "failures", "errors")})
+          for s in suites:
+              for t in s.findall("testcase"):
+                  for f in t.findall("failure"):
+                      print(s.get("name"), t.get("name"), f.get("message", "")[:200])
+                      print("\n".join((f.text or "").splitlines()[:6]))
+          PY
