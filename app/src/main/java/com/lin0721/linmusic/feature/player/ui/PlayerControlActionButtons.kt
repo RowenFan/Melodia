@@ -188,7 +188,12 @@ fun ActionButtons(
     secondaryMode: String = "translation",
     hasTranslation: Boolean = false,
     hasRoma: Boolean = false,
-    onToggleSecondaryMode: (() -> Unit)? = null,
+    hasJyutping: Boolean = false,
+    jyutpingShowTone: Boolean = false,
+    jyutpingTailHighlight: Boolean = false,
+    onSelectSecondaryMode: ((String) -> Unit)? = null,
+    onJyutpingShowToneChange: ((Boolean) -> Unit)? = null,
+    onJyutpingTailHighlightChange: ((Boolean) -> Unit)? = null,
     onLyricsSettingsClick: (() -> Unit)? = null,
     playerButtonLayout: PlayerButtonLayoutConfig = PlayerButtonLayout.DEFAULT,
     onMoreClick: () -> Unit = {},
@@ -250,7 +255,12 @@ fun ActionButtons(
                         secondaryMode = secondaryMode,
                         hasTranslation = hasTranslation,
                         hasRoma = hasRoma,
-                        onToggleSecondaryMode = onToggleSecondaryMode,
+                        hasJyutping = hasJyutping,
+                        jyutpingShowTone = jyutpingShowTone,
+                        jyutpingTailHighlight = jyutpingTailHighlight,
+                        onSelectSecondaryMode = onSelectSecondaryMode,
+                        onJyutpingShowToneChange = onJyutpingShowToneChange,
+                        onJyutpingTailHighlightChange = onJyutpingTailHighlightChange,
                         onLyricsSettingsClick = onLyricsSettingsClick
                     )
                 }
@@ -339,58 +349,50 @@ fun ActionButtons(
                 secondaryMode = secondaryMode,
                 hasTranslation = hasTranslation,
                 hasRoma = hasRoma,
-                onToggleSecondaryMode = onToggleSecondaryMode,
+                hasJyutping = hasJyutping,
+                jyutpingShowTone = jyutpingShowTone,
+                jyutpingTailHighlight = jyutpingTailHighlight,
+                onSelectSecondaryMode = onSelectSecondaryMode,
+                onJyutpingShowToneChange = onJyutpingShowToneChange,
+                onJyutpingTailHighlightChange = onJyutpingTailHighlightChange,
                 onLyricsSettingsClick = onLyricsSettingsClick
             )
         }
     }
 }
 
-// 平板横屏底部整合的歌词控制按钮（文A/音A 切换、歌词设置）
+// 平板横屏底部整合的歌词控制按钮（文A/音A/粤A 紧凑菜单切换、歌词设置）
 @Composable
 private fun WideLyricsControlButtons(
     secondaryMode: String,
     hasTranslation: Boolean,
     hasRoma: Boolean,
-    onToggleSecondaryMode: (() -> Unit)?,
+    hasJyutping: Boolean,
+    jyutpingShowTone: Boolean,
+    jyutpingTailHighlight: Boolean,
+    onSelectSecondaryMode: ((String) -> Unit)?,
+    onJyutpingShowToneChange: ((Boolean) -> Unit)?,
+    onJyutpingTailHighlightChange: ((Boolean) -> Unit)?,
     onLyricsSettingsClick: (() -> Unit)?
 ) {
     val lyricsStrings = S.player.lyrics
-    val hasAnySecondary = hasTranslation || hasRoma
-    val (badgeText, badgeSub) = when (secondaryMode) {
-        "roma" -> lyricsStrings.badgeRomaPrimary to lyricsStrings.badgeSecondaryChar
-        else -> lyricsStrings.badgeTranslationPrimary to lyricsStrings.badgeSecondaryChar
-    }
-    val badgeTint = when {
-        !hasAnySecondary -> MelodiaColors.TextSecondary.copy(alpha = 0.35f)
-        secondaryMode == "none" -> MelodiaColors.TextSecondary.copy(alpha = 0.65f)
-        else -> MaterialTheme.colorScheme.primary
-    }
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .pressable(if (hasAnySecondary && onToggleSecondaryMode != null) MelodiaPress.Icon else MelodiaPress.None) {
-                if (hasAnySecondary) onToggleSecondaryMode?.invoke()
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = badgeText,
-                color = badgeTint,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = badgeSub,
-                color = badgeTint,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(start = 1.dp, bottom = 1.dp)
-            )
-        }
-    }
+    SecondaryLyricModeButton(
+        secondaryMode = secondaryMode,
+        hasTranslation = hasTranslation,
+        hasRoma = hasRoma,
+        hasJyutping = hasJyutping,
+        jyutpingShowTone = jyutpingShowTone,
+        jyutpingTailHighlight = jyutpingTailHighlight,
+        onSelectSecondaryMode = { mode -> onSelectSecondaryMode?.invoke(mode) },
+        onJyutpingShowToneChange = { show -> onJyutpingShowToneChange?.invoke(show) },
+        onJyutpingTailHighlightChange = { enabled -> onJyutpingTailHighlightChange?.invoke(enabled) },
+        badgeAlignment = Alignment.Center,
+        popupAlignment = Alignment.BottomEnd,
+        activeBadgeTint = MaterialTheme.colorScheme.primary,
+        inactiveBadgeTint = MelodiaColors.TextSecondary,
+        primaryFontSizeSp = 15f,
+        secondaryFontSizeSp = 10f
+    )
 
     if (onLyricsSettingsClick != null) {
         MelodiaIconButton(onClick = onLyricsSettingsClick) {

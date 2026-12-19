@@ -23,12 +23,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -47,8 +49,10 @@ import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lin0721.linmusic.core.log.AppLogger
+import com.lin0721.linmusic.core.player.domain.JyutpingConverter
 import com.lin0721.linmusic.core.player.domain.LyricLine
 import com.lin0721.linmusic.core.ui.font.LocalMelodiaFonts
+import com.lin0721.linmusic.feature.player.presentation.jyutpingTailHighlightColor
 import kotlin.math.ceil
 
 private const val TAG = "KaraokeText"
@@ -76,7 +80,13 @@ fun KaraokeText(
     fontWeight: FontWeight = FontWeight.ExtraBold,
     // 只加在底层未播文字上，已播层裁剪覆盖在其上，阴影不会叠两遍
     shadow: Shadow? = null,
-    isActive: Boolean = true
+    isActive: Boolean = true,
+    // 为 false 时仅按 isActive 整体切换颜色（供无逐字时间戳的普通 LRC 粤拼 Ruby 使用）
+    isKaraoke: Boolean = true,
+    rubyFontScale: Float = 0.48f,
+    rubyHorizontalPadding: Dp = 0.dp,
+    visualLineGap: Dp = 0.dp,
+    tailHighlight: Boolean = false
 ) {
     val hasRuby = remember(line) { line.words.any { it.ruby.isNotEmpty() } }
     if (hasRuby) {
@@ -92,7 +102,12 @@ fun KaraokeText(
             advancedEffect = advancedEffect,
             fontWeight = fontWeight,
             shadow = shadow,
-            isActive = isActive
+            isActive = isActive,
+            isKaraoke = isKaraoke,
+            rubyFontScale = rubyFontScale,
+            rubyHorizontalPadding = rubyHorizontalPadding,
+            visualLineGap = visualLineGap,
+            tailHighlight = tailHighlight
         )
     } else {
         NormalKaraokeText(
@@ -222,12 +237,17 @@ private fun RubyKaraokeText(
     advancedEffect: Boolean,
     fontWeight: FontWeight,
     shadow: Shadow?,
-    isActive: Boolean
+    isActive: Boolean,
+    isKaraoke: Boolean = true,
+    rubyFontScale: Float = 0.48f,
+    rubyHorizontalPadding: Dp = 0.dp,
+    visualLineGap: Dp = 0.dp,
+    tailHighlight: Boolean = false
 ) {
     val positionState = rememberUpdatedState(positionProvider)
     var frameTick by remember(line) { mutableLongStateOf(0L) }
-    LaunchedEffect(isPlaying, isActive, line) {
-        if (isPlaying && isActive) {
+    LaunchedEffect(isPlaying, isActive, isKaraoke, line) {
+        if (isPlaying && isActive && isKaraoke) {
             while (true) {
                 withFrameNanos { frameNano -> frameTick = frameNano }
             }
@@ -244,15 +264,18 @@ private fun RubyKaraokeText(
         fontFamily = lyricFont,
         shadow = null
     )
-    val rubyFontSize = (fontSize.value * 0.48f).coerceAtLeast(8f).sp
+    val isSpacedRuby = rubyHorizontalPadding > 0.dp
+    val rubyFontSize = (fontSize.value * rubyFontScale).coerceAtLeast(if (isSpacedRuby) 12f else 8f).sp
     val rubyTextStyle = LocalTextStyle.current.copy(
         fontSize = rubyFontSize,
         lineHeight = TextUnit.Unspecified,
-        fontWeight = FontWeight.Medium,
+        fontWeight = if (isSpacedRuby) FontWeight.SemiBold else FontWeight.Medium,
         fontFamily = lyricFont,
         shadow = null
     )
-    val rubyGapPx = with(density) { RubyGap.toPx() }
+    val rubyGapPx = with(density) { (if (isSpacedRuby) 3.dp else RubyGap).toPx() }
+    val rubyHorizontalPaddingPx = with(density) { rubyHorizontalPadding.toPx() }
+    val visualLineGapPx = with(density) { visualLineGap.toPx() }
     val fallbackSpaceWidthPx = with(density) { (fontSize.toPx() * 0.28f).coerceAtLeast(1f) }
     val horizontalAlign = when (textAlign) {
         TextAlign.Center -> RubyHorizontalAlign.Center
@@ -263,9 +286,10 @@ private fun RubyKaraokeText(
     val measuredModel = remember(line, baseTextStyle, rubyTextStyle, textMeasurer, fallbackSpaceWidthPx) {
         buildRubyMeasuredModel(line, baseTextStyle, rubyTextStyle, textMeasurer, fallbackSpaceWidthPx)
     }
-    val layoutCache = remember(measuredModel, baseTextStyle, textMeasurer, rubyGapPx, fallbackSpaceWidthPx, horizontalAlign) {
-        RubyLayoutCache(measuredModel, baseTextStyle, textMeasurer, rubyGapPx, fallbackSpaceWidthPx)
+    val layoutCache = remember(measuredModel, baseTextStyle, textMeasurer, rubyGapPx, rubyHorizontalPaddingPx, visualLineGapPx, fallbackSpaceWidthPx, horizontalAlign) {
+        RubyLayoutCache(measuredModel, baseTextStyle, textMeasurer, rubyGapPx, rubyHorizontalPaddingPx, visualLineGapPx, fallbackSpaceWidthPx)
     }
+    val baseDrawColor = if (!isKaraoke && isActive) activeColor else inactiveColor
 
     Box(
         modifier = Modifier
@@ -294,28 +318,32 @@ private fun RubyKaraokeText(
                 .matchParentSize()
                 .drawBehind {
                     val layout = layoutCache.currentLayout ?: return@drawBehind
+                    val tailColor = if (tailHighlight) jyutpingTailHighlightColor(baseDrawColor) else Color.Unspecified
                     layout.lines.forEach { visualLine ->
                         visualLine.bases.forEach { base ->
                             if (!base.isWhitespace) {
                                 drawText(
                                     textLayoutResult = layoutCache.getBaseLayout(base.id),
-                                    color = inactiveColor,
+                                    color = baseDrawColor,
                                     topLeft = Offset(base.left, base.top),
                                     shadow = shadow
                                 )
                             }
                         }
                         visualLine.rubies.forEach { ruby ->
-                            drawText(
-                                textLayoutResult = measuredModel.rubyLayouts[ruby.id],
-                                color = inactiveColor,
-                                topLeft = Offset(ruby.left, ruby.top)
+                            drawRubyGlyph(
+                                layout = measuredModel.rubyLayouts[ruby.id],
+                                tailBoxes = if (tailHighlight) measuredModel.rubyTailBoxes[ruby.id] else emptyList(),
+                                left = ruby.left,
+                                top = ruby.top,
+                                baseColor = baseDrawColor,
+                                tailColor = tailColor
                             )
                         }
                     }
                 }
         )
-        if (isActive) {
+        if (isActive && isKaraoke) {
             val baseClipPath = remember { Path() }
             val rubyClipPath = remember { Path() }
             Spacer(
@@ -361,6 +389,7 @@ private fun RubyKaraokeText(
 
                         if (layout.rubyLayoutInfo.wordLayouts.isNotEmpty()) {
                             val rubySpans = computePlayedSpans(layout.rubyLayoutInfo, relativeProgress, featherHalfPx)
+                            val activeTailColor = if (tailHighlight) jyutpingTailHighlightColor(activeColor) else Color.Unspecified
                             drawClippedSlotLayer(
                                 clipPath = rubyClipPath,
                                 lineLayouts = layout.rubyLayoutInfo.lineLayouts,
@@ -373,10 +402,13 @@ private fun RubyKaraokeText(
                                     if (span.clipRight > lineBox.left) {
                                         visualLine.rubies.forEach { ruby ->
                                             if (ruby.left < span.clipRight) {
-                                                drawText(
-                                                    textLayoutResult = measuredModel.rubyLayouts[ruby.id],
-                                                    color = activeColor,
-                                                    topLeft = Offset(ruby.left, ruby.top)
+                                                drawRubyGlyph(
+                                                    layout = measuredModel.rubyLayouts[ruby.id],
+                                                    tailBoxes = if (tailHighlight) measuredModel.rubyTailBoxes[ruby.id] else emptyList(),
+                                                    left = ruby.left,
+                                                    top = ruby.top,
+                                                    baseColor = activeColor,
+                                                    tailColor = activeTailColor
                                                 )
                                             }
                                         }
@@ -386,6 +418,48 @@ private fun RubyKaraokeText(
                         }
                     }
             )
+        }
+    }
+}
+
+private fun DrawScope.drawRubyGlyph(
+    layout: TextLayoutResult,
+    tailBoxes: List<Rect>,
+    left: Float,
+    top: Float,
+    baseColor: Color,
+    tailColor: Color
+) {
+    if (tailBoxes.isEmpty()) {
+        drawText(textLayoutResult = layout, color = baseColor, topLeft = Offset(left, top))
+        return
+    }
+    val height = layout.size.height.toFloat()
+    fun drawExcluding(index: Int) {
+        if (index >= tailBoxes.size) {
+            drawText(textLayoutResult = layout, color = baseColor, topLeft = Offset(left, top))
+            return
+        }
+        val box = tailBoxes[index]
+        clipRect(
+            left = left + box.left,
+            top = top,
+            right = left + box.right,
+            bottom = top + height,
+            clipOp = ClipOp.Difference
+        ) {
+            drawExcluding(index + 1)
+        }
+    }
+    drawExcluding(0)
+    tailBoxes.forEach { box ->
+        clipRect(
+            left = left + box.left,
+            top = top,
+            right = left + box.right,
+            bottom = top + height
+        ) {
+            drawText(textLayoutResult = layout, color = tailColor, topLeft = Offset(left, top))
         }
     }
 }
@@ -445,7 +519,8 @@ private inline fun DrawScope.drawClippedSlotLayer(
 private class RubyMeasuredModel(
     val units: List<MeasuredRubyUnit>,
     val baseLayouts: List<TextLayoutResult>,
-    val rubyLayouts: List<TextLayoutResult>
+    val rubyLayouts: List<TextLayoutResult>,
+    val rubyTailBoxes: List<List<Rect>>
 )
 
 private class MeasuredPiece(
@@ -460,6 +535,8 @@ private class RubyLayoutCache(
     private val baseStyle: TextStyle,
     private val textMeasurer: TextMeasurer,
     private val rubyGapPx: Float,
+    private val rubyHorizontalPaddingPx: Float,
+    private val visualLineGapPx: Float,
     private val fallbackSpaceWidthPx: Float
 ) {
     private var cachedMaxWidth = Float.NaN
@@ -484,7 +561,9 @@ private class RubyLayoutCache(
             maxWidth = maxWidthPx,
             rubyGap = rubyGapPx,
             textAlign = align,
-            splitOversized = { unit, _ -> splitOversizedUnit(unit) }
+            splitOversized = { unit, _ -> splitOversizedUnit(unit) },
+            rubyHorizontalPadding = rubyHorizontalPaddingPx,
+            visualLineGap = visualLineGapPx
         )
         cachedMaxWidth = maxWidthPx
         cachedAlign = align
@@ -539,6 +618,7 @@ private fun buildRubyMeasuredModel(
     val units = mutableListOf<MeasuredRubyUnit>()
     val baseLayouts = mutableListOf<TextLayoutResult>()
     val rubyLayouts = mutableListOf<TextLayoutResult>()
+    val rubyTailBoxes = mutableListOf<List<Rect>>()
 
     fun addBaseUnit(
         text: String,
@@ -583,6 +663,10 @@ private fun buildRubyMeasuredModel(
                     val measured = measurePiece(seg.text, rubyStyle, isWhitespace = false, textMeasurer, fallbackSpaceWidthPx)
                     val segId = rubyLayouts.size
                     rubyLayouts.add(measured.layout)
+                    val tailBoxes = JyutpingConverter.checkedCodaRanges(seg.text).mapNotNull { range ->
+                        runCatching { measured.layout.getBoundingBox(range.first) }.getOrNull()
+                    }
+                    rubyTailBoxes.add(tailBoxes)
                     val segStart = seg.startOffsetMs
                     val segEnd = segStart + seg.durationMs.coerceAtLeast(0L)
                     MeasuredRubySegment(
@@ -642,7 +726,7 @@ private fun buildRubyMeasuredModel(
         }
     }
 
-    return RubyMeasuredModel(units, baseLayouts, rubyLayouts)
+    return RubyMeasuredModel(units, baseLayouts, rubyLayouts, rubyTailBoxes)
 }
 
 private fun measurePiece(

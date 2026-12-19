@@ -25,6 +25,9 @@ data class LyricsViewSettings(
     val secondarySpacing: Int = 6,
     val alignment: String = "left",
     val secondaryMode: String = "translation",
+    val cantoneseSecondaryMode: String = "jyutping",
+    val jyutpingShowTone: Boolean = false,
+    val jyutpingTailHighlight: Boolean = false,
     val advancedEffect: Boolean = true,
     val springScroll: Boolean = false,
     val neteaseEnabled: Boolean = true,
@@ -61,6 +64,9 @@ class LyricsViewSettingsActions internal constructor(
     val setSecondarySpacing: (Int) -> Unit,
     val setAlignment: (String) -> Unit,
     val setSecondaryMode: (String) -> Unit,
+    val setCantoneseSecondaryMode: (String) -> Unit = setSecondaryMode,
+    val setJyutpingShowTone: (Boolean) -> Unit,
+    val setJyutpingTailHighlight: (Boolean) -> Unit,
     val setAdvancedEffect: (Boolean) -> Unit,
     val onSpringScroll: (Boolean) -> Unit,
     val setNeteaseEnabled: (Boolean) -> Unit,
@@ -80,6 +86,9 @@ fun rememberLyricsViewSettings(
     val secondarySpacing by settingsPreferences.fullScreenLyricSecondarySpacing.collectAsState(initial = defaults.secondarySpacing)
     val alignment by settingsPreferences.fullScreenLyricAlignment.collectAsState(initial = defaults.alignment)
     val secondaryMode by settingsPreferences.fullScreenLyricSecondaryMode.collectAsState(initial = defaults.secondaryMode)
+    val cantoneseSecondaryMode by settingsPreferences.cantoneseLyricSecondaryMode.collectAsState(initial = defaults.cantoneseSecondaryMode)
+    val jyutpingShowTone by settingsPreferences.fullScreenLyricJyutpingShowTone.collectAsState(initial = defaults.jyutpingShowTone)
+    val jyutpingTailHighlight by settingsPreferences.fullScreenLyricJyutpingTailHighlight.collectAsState(initial = defaults.jyutpingTailHighlight)
     val advanced by settingsPreferences.fullScreenKaraokeAdvancedEffect.collectAsState(initial = defaults.advancedEffect)
     val springScroll by settingsPreferences.fullScreenLyricSpringScroll.collectAsState(initial = defaults.springScroll)
     val netease by settingsPreferences.neteaseLyricsEnabled.collectAsState(initial = defaults.neteaseEnabled)
@@ -94,6 +103,9 @@ fun rememberLyricsViewSettings(
             setSecondarySpacing = { scope.launch { settingsPreferences.saveFullScreenLyricSecondarySpacing(it.coerceIn(LyricsSecondarySpacingRange)) } },
             setAlignment = { scope.launch { settingsPreferences.saveFullScreenLyricAlignment(it) } },
             setSecondaryMode = { scope.launch { settingsPreferences.saveFullScreenLyricSecondaryMode(it) } },
+            setCantoneseSecondaryMode = { scope.launch { settingsPreferences.saveCantoneseLyricSecondaryMode(it) } },
+            setJyutpingShowTone = { scope.launch { settingsPreferences.saveFullScreenLyricJyutpingShowTone(it) } },
+            setJyutpingTailHighlight = { scope.launch { settingsPreferences.saveFullScreenLyricJyutpingTailHighlight(it) } },
             setAdvancedEffect = { scope.launch { settingsPreferences.saveFullScreenKaraokeAdvancedEffect(it) } },
             onSpringScroll = { scope.launch { settingsPreferences.saveFullScreenLyricSpringScroll(it) } },
             setNeteaseEnabled = { scope.launch { settingsPreferences.saveNeteaseLyricsEnabled(it) } },
@@ -102,13 +114,16 @@ fun rememberLyricsViewSettings(
             setAutoHideControls = { scope.launch { settingsPreferences.saveFullScreenLyricAutoHideControls(it) } }
         )
     }
-    val settings = remember(fontSize, lineSpacing, secondarySpacing, alignment, secondaryMode, advanced, springScroll, netease, qq, amll, autoHide) {
+    val settings = remember(fontSize, lineSpacing, secondarySpacing, alignment, secondaryMode, cantoneseSecondaryMode, jyutpingShowTone, jyutpingTailHighlight, advanced, springScroll, netease, qq, amll, autoHide) {
         LyricsViewSettings(
             fontSize = fontSize.coerceIn(LyricsFontSizeRange),
             lineSpacing = lineSpacing.coerceIn(LyricsLineSpacingRange),
             secondarySpacing = secondarySpacing.coerceIn(LyricsSecondarySpacingRange),
             alignment = alignment,
             secondaryMode = secondaryMode,
+            cantoneseSecondaryMode = cantoneseSecondaryMode,
+            jyutpingShowTone = jyutpingShowTone,
+            jyutpingTailHighlight = jyutpingTailHighlight,
             advancedEffect = advanced,
             springScroll = springScroll,
             neteaseEnabled = netease,

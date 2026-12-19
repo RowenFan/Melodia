@@ -225,7 +225,15 @@ internal val EnPlayerStrings: PlayerStrings = object : PlayerStrings {
         override val secondaryTextLabel = "Second Line"
         override val secondaryTranslation = "Translation"
         override val secondaryRoma = "Romaji"
+        override val secondaryJyutping = "Jyutping"
         override val secondaryOriginalOnly = "Original Only"
+        override val secondaryNoneMenuLabel = "No Annotation"
+        override val secondaryTranslationMenuLabel = "Translation"
+        override val secondaryRomaMenuLabel = "Built-in Romaji"
+        override val jyutpingShowToneTitle = "Show tone numbers"
+        override val jyutpingTailHighlightTitle = "Highlight codas (-m/-p/-t/-k)"
+        override val jyutpingTailHighlightSubtitle = "Subtly tint closed -m and checked -p/-t/-k endings"
+        override val secondaryModeMenuDesc = "Switch lyric annotations"
 
         override val sourceNeteaseTitle = "NetEase Lyrics"
         override val sourceNeteaseSubtitle = "Standard lyrics, translations, and word sync"
@@ -246,6 +254,7 @@ internal val EnPlayerStrings: PlayerStrings = object : PlayerStrings {
 
         override val badgeRomaPrimary = "R"
         override val badgeTranslationPrimary = "T"
+        override val badgeJyutpingPrimary = "J"
         override val badgeSecondaryChar = "A"
 
         override val statusBarLyricChannelName = "Status Bar Lyrics"
@@ -353,6 +362,8 @@ internal val EnPlayerStrings: PlayerStrings = object : PlayerStrings {
         override val pickQualityButton = "Quality"
         override val podcastSpeedTitle = "Podcast Speed"
         override val podcastSpeedSubtitle = "Applies to podcasts only · Remembered automatically"
+        override val musicSpeedTitle = "Playback Speed"
+        override val musicSpeedSubtitle = "Applies to this session · Resets on restart"
         override val podcastSpeedReset = "Reset 1.0x"
         override val speedSlow = "Slow"
         override val speedNormal = "Normal"

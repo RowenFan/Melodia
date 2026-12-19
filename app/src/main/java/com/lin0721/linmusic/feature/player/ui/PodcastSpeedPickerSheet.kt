@@ -97,6 +97,7 @@ private val RulerHeight = 82.dp
 @Composable
 fun PodcastSpeedPickerSheet(
     currentSpeed: Float,
+    isPodcast: Boolean = true,
     onSpeedSelected: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -203,13 +204,13 @@ fun PodcastSpeedPickerSheet(
             ) {
                 Column {
                     Text(
-                        text = audioStrings.podcastSpeedTitle,
+                        text = if (isPodcast) audioStrings.podcastSpeedTitle else audioStrings.musicSpeedTitle,
                         color = MelodiaColors.TextPrimary,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = audioStrings.podcastSpeedSubtitle,
+                        text = if (isPodcast) audioStrings.podcastSpeedSubtitle else audioStrings.musicSpeedSubtitle,
                         color = MelodiaColors.TextSecondary,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 2.dp)

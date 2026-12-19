@@ -37,12 +37,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lin0721.linmusic.core.player.domain.JyutpingConverter
 import com.lin0721.linmusic.core.player.domain.LyricAlignment
 import com.lin0721.linmusic.core.player.domain.LyricLine
 import com.lin0721.linmusic.core.ui.interaction.pressable
 import com.lin0721.linmusic.core.ui.theme.MelodiaColors
 import com.lin0721.linmusic.core.ui.theme.MelodiaPress
 import com.lin0721.linmusic.core.ui.theme.MelodiaSpacing
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_JYUTPING
 import com.lin0721.linmusic.feature.player.presentation.secondaryText
 
 // 歌词单行：按距当前行的远近做缩放与透明度递减，当前行走逐字流光，可附带译文/罗马音与背景和声
@@ -64,6 +66,9 @@ fun FullScreenLyricsRow(
     inactiveBlur: Float = 0f,
     secondaryMode: String = "translation",
     secondarySpacing: Int = 6,
+    jyutpingEligible: Boolean = false,
+    jyutpingShowTone: Boolean = false,
+    jyutpingTailHighlight: Boolean = false,
     advancedKaraokeEffect: Boolean = true,
     sungColor: Color? = null,
     harmonySungColor: Color? = null,
@@ -217,12 +222,18 @@ fun FullScreenLyricsRow(
                 },
             horizontalAlignment = horizontalAlignment
         ) {
-            if (line.words.isNotEmpty()) {
+            val jyutpingActive = secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING && jyutpingEligible
+            val effectiveLine = remember(line, jyutpingActive, jyutpingShowTone) {
+                if (jyutpingActive) JyutpingConverter.applyToLine(line, jyutpingShowTone) ?: line else line
+            }
+            val isJyutpingLine = jyutpingActive && effectiveLine !== line
+            val hasTimedWords = line.words.isNotEmpty()
+            if (hasTimedWords || isJyutpingLine) {
                 // 保留逐字组件和排版缓存，换句只切换高亮层，避免重建时闪烁。
                 // 逐字高亮行拿不到排版结果，命中范围退化为整行
                 textBounds?.mainLayout = null
                 // 当前行压低未唱底字透明度拉开对比，且不二次压暗插件传入的半透明色
-                val targetKaraokeInactiveColor = if (isCurrent) {
+                val targetKaraokeInactiveColor = if (hasTimedWords && isCurrent) {
                     highlightColor.copy(alpha = minOf(highlightColor.alpha, 0.45f))
                 } else {
                     highlightColor
@@ -234,7 +245,7 @@ fun FullScreenLyricsRow(
                 )
                 Box(modifier = reportMainBounds) {
                     KaraokeLyricRow(
-                        line = line,
+                        line = effectiveLine,
                         currentPositionProvider = currentPositionProvider,
                         inactiveColor = karaokeInactiveColor,
                         activeColor = sungColor ?: MelodiaColors.TextPrimary,
@@ -243,7 +254,12 @@ fun FullScreenLyricsRow(
                         textAlign = textAlign,
                         advancedEffect = advancedKaraokeEffect,
                         isPlaying = isPlaying,
-                        isActive = isCurrent
+                        isActive = isCurrent,
+                        isKaraoke = hasTimedWords,
+                        rubyFontScale = if (isJyutpingLine) 0.56f else 0.48f,
+                        rubyHorizontalPadding = if (isJyutpingLine) 3.5.dp else 0.dp,
+                        visualLineGap = if (isJyutpingLine) 6.dp else 0.dp,
+                        tailHighlight = isJyutpingLine && jyutpingTailHighlight
                     )
                 }
             } else {
@@ -298,10 +314,15 @@ fun FullScreenLyricsRow(
                         else -> Alignment.Start
                     }
                 ) {
-                    val hasRuby = remember(background) { background.words.any { it.ruby.isNotEmpty() } }
-                    if (background.words.isNotEmpty() && (isCurrent || hasRuby)) {
+                    val effectiveBackground = remember(background, jyutpingActive, jyutpingShowTone) {
+                        if (jyutpingActive) JyutpingConverter.applyToLine(background, jyutpingShowTone) ?: background else background
+                    }
+                    val isBgJyutping = jyutpingActive && effectiveBackground !== background
+                    val bgHasTimedWords = background.words.isNotEmpty()
+                    val hasRuby = remember(effectiveBackground) { effectiveBackground.words.any { it.ruby.isNotEmpty() } }
+                    if ((bgHasTimedWords && (isCurrent || hasRuby)) || isBgJyutping) {
                         KaraokeLyricRow(
-                            line = background,
+                            line = effectiveBackground,
                             currentPositionProvider = currentPositionProvider,
                             inactiveColor = backgroundInactiveColor,
                             activeColor = backgroundActiveColor,
@@ -311,7 +332,12 @@ fun FullScreenLyricsRow(
                             advancedEffect = advancedKaraokeEffect,
                             isPlaying = isPlaying,
                             fontWeight = FontWeight.Bold,
-                            isActive = isCurrent
+                            isActive = isCurrent,
+                            isKaraoke = bgHasTimedWords,
+                            rubyFontScale = if (isBgJyutping) 0.54f else 0.48f,
+                            rubyHorizontalPadding = if (isBgJyutping) 3.dp else 0.dp,
+                            visualLineGap = if (isBgJyutping) 5.dp else 0.dp,
+                            tailHighlight = isBgJyutping && jyutpingTailHighlight
                         )
                     } else {
                         Text(

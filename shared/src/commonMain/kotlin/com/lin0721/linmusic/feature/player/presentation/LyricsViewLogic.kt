@@ -3,6 +3,11 @@ package com.lin0721.linmusic.feature.player.presentation
 import com.lin0721.linmusic.core.player.domain.LyricAlignment
 import com.lin0721.linmusic.core.player.domain.LyricLine
 
+const val LYRIC_SECONDARY_MODE_NONE = "none"
+const val LYRIC_SECONDARY_MODE_TRANSLATION = "translation"
+const val LYRIC_SECONDARY_MODE_ROMA = "roma"
+const val LYRIC_SECONDARY_MODE_JYUTPING = "jyutping"
+
 // 歌词区没有可滚动内容时显示的占位
 enum class LyricsPlaceholder { Loading, Empty, PureMusic }
 

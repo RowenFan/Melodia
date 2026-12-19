@@ -523,8 +523,8 @@ fun SongMoreOptionsSheet(
                     }
                 }
 
-                // 播客倍速入口
-                if (isPodcast && onSpeedClick != null) {
+                // 播放倍速入口（播客与普通音乐均可使用）
+                if (onSpeedClick != null) {
                     OptionRow(
                         icon = MelodiaIcons.Tune,
                         text = audioStrings.playbackSpeedLabel(PodcastSpeedPolicy.format(playbackSpeed)),

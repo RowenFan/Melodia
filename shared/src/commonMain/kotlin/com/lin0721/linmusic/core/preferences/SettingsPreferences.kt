@@ -203,8 +203,14 @@ class SettingsPreferences(
         // 全屏歌词是否显示双语翻译，默认 true
         private val KEY_FULL_SCREEN_LYRIC_SHOW_TRANSLATION = booleanPreferencesKey("full_screen_lyric_show_translation")
         private val KEY_LYRICS_CARD_SHOW_TRANSLATION = booleanPreferencesKey("lyrics_card_show_translation")
-        // 全屏歌词副文本展示模式 ("translation", "roma", "none")，默认 "translation"
+        // 全屏歌词副文本展示模式 ("translation", "roma", "jyutping", "none")，默认 "translation"
         private val KEY_FULL_SCREEN_LYRIC_SECONDARY_MODE = stringPreferencesKey("full_screen_lyric_secondary_mode")
+        // 粤语歌独立的副文本展示模式，默认 "jyutping"（自动开启标准粤拼，与非粤语歌记忆互不干扰）
+        private val KEY_CANTONESE_LYRIC_SECONDARY_MODE = stringPreferencesKey("cantonese_lyric_secondary_mode")
+        // 标准粤拼是否显示 1-6 声调数字，默认 false（隐藏）
+        private val KEY_FULL_SCREEN_LYRIC_JYUTPING_SHOW_TONE = booleanPreferencesKey("full_screen_lyric_jyutping_show_tone")
+        // 标准粤拼是否淡色高亮闭口 -m 与入声 -p/-t/-k 尾字母，默认 false
+        private val KEY_FULL_SCREEN_LYRIC_JYUTPING_TAIL_HIGHLIGHT = booleanPreferencesKey("full_screen_lyric_jyutping_tail_highlight")
         // 逐字歌词流光动效，默认 true
         private val KEY_FULL_SCREEN_KARAOKE_ADVANCED_EFFECT = booleanPreferencesKey("full_screen_karaoke_advanced_effect")
         // 全屏歌词弹簧滚动效果，默认 false
@@ -1036,7 +1042,7 @@ class SettingsPreferences(
         }
     }
 
-    // 全屏歌词副文本展示模式 Flow（"translation"：翻译，"roma"：罗马音，"none"：仅原词）
+    // 全屏歌词副文本展示模式 Flow（"translation"：翻译，"roma"：罗马音，"jyutping"：标准粤拼，"none"：仅原词）
     val fullScreenLyricSecondaryMode: Flow<String> = dataStore.data.map { prefs ->
         prefs[KEY_FULL_SCREEN_LYRIC_SECONDARY_MODE] ?: if (prefs[KEY_FULL_SCREEN_LYRIC_SHOW_TRANSLATION] == false) "none" else "translation"
     }
@@ -1045,6 +1051,39 @@ class SettingsPreferences(
         dataStore.edit { prefs ->
             prefs[KEY_FULL_SCREEN_LYRIC_SECONDARY_MODE] = mode
             prefs[KEY_FULL_SCREEN_LYRIC_SHOW_TRANSLATION] = mode != "none"
+        }
+    }
+
+    // 粤语歌独立副文本模式：默认自动开启标准粤拼（"jyutping"），用户手动切回仅原词/罗马音/翻译也会独立记忆
+    val cantoneseLyricSecondaryMode: Flow<String> = dataStore.data.map { prefs ->
+        prefs[KEY_CANTONESE_LYRIC_SECONDARY_MODE] ?: "jyutping"
+    }
+
+    suspend fun saveCantoneseLyricSecondaryMode(mode: String) {
+        dataStore.edit { prefs ->
+            prefs[KEY_CANTONESE_LYRIC_SECONDARY_MODE] = mode
+        }
+    }
+
+    // 标准粤拼显示声调数字开关（默认 false，隐藏 1-6 声调数字）
+    val fullScreenLyricJyutpingShowTone: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_FULL_SCREEN_LYRIC_JYUTPING_SHOW_TONE] ?: false
+    }
+
+    suspend fun saveFullScreenLyricJyutpingShowTone(show: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_FULL_SCREEN_LYRIC_JYUTPING_SHOW_TONE] = show
+        }
+    }
+
+    // 标准粤拼尾音淡色高亮开关（-m / -p / -t / -k，默认 false）
+    val fullScreenLyricJyutpingTailHighlight: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[KEY_FULL_SCREEN_LYRIC_JYUTPING_TAIL_HIGHLIGHT] ?: false
+    }
+
+    suspend fun saveFullScreenLyricJyutpingTailHighlight(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[KEY_FULL_SCREEN_LYRIC_JYUTPING_TAIL_HIGHLIGHT] = enabled
         }
     }
 

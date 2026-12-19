@@ -585,6 +585,7 @@ internal val ZhCnSettingsDetailStrings: SettingsDetailStrings = object : Setting
         override val creditQqMusicApi = "QQ 音乐接口参考"
         override val creditMei = "QQ 音乐歌词解析参考"
         override val creditAmllDb = "TTML 逐字歌词、对唱与背景和声歌词来源"
+        override val creditToJyutping = "标准粤拼（Jyutping）词库与转换算法参考"
         override val creditSPlayer = "现代流媒体架构设计启发"
         override val creditSpotify = "移动端流媒体交互范式与 UI/UX 体验灵感"
         override val creditNodeVibrant = "取色算法参考"
@@ -618,6 +619,7 @@ internal val ZhCnSettingsDetailStrings: SettingsDetailStrings = object : Setting
             "qq-music-api" -> creditQqMusicApi
             "Mei" -> creditMei
             "AMLL 歌词库" -> creditAmllDb
+            "ToJyutping" -> creditToJyutping
             "SPlayer" -> creditSPlayer
             "Spotify" -> creditSpotify
             "node-vibrant" -> creditNodeVibrant

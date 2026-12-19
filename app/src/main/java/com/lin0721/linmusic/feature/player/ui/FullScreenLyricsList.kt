@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lin0721.linmusic.core.player.domain.JyutpingConverter
 import com.lin0721.linmusic.core.player.domain.LyricLine
 import com.lin0721.linmusic.core.player.domain.lyricLineKey
 import com.lin0721.linmusic.core.plugin.LayoutAlign
@@ -75,6 +76,7 @@ import com.lin0721.linmusic.core.ui.theme.MelodiaSpacing
 import com.lin0721.linmusic.core.ui.theme.PillRadius
 import com.lin0721.linmusic.core.ui.theme.uiSpring
 import com.lin0721.linmusic.core.ui.theme.uiTween
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_JYUTPING
 import com.lin0721.linmusic.feature.player.presentation.LyricSpringEngine
 import com.lin0721.linmusic.feature.player.presentation.isActiveLine
 import com.lin0721.linmusic.feature.player.presentation.secondaryText
@@ -104,6 +106,9 @@ fun FullScreenLyricsList(
     lyricsStyle: LayoutLyricsStyle? = null,
     alignment: String = "left",
     secondaryMode: String = "translation",
+    jyutpingEligible: Boolean = remember(lyrics) { JyutpingConverter.isCantoneseTrack(lyrics) },
+    jyutpingShowTone: Boolean = false,
+    jyutpingTailHighlight: Boolean = false,
     lineSpacing: Int = 24,
     secondarySpacing: Int = 6,
     advancedKaraokeEffect: Boolean = true,
@@ -275,7 +280,9 @@ fun FullScreenLyricsList(
             fallbackScrollOffsetPx = 0
         } else {
             val current = lyrics[currentIndex]
-            val hasSecondary = current.backgroundLine != null || secondaryText(current, secondaryMode) != null
+            val hasSecondary = current.backgroundLine != null ||
+                secondaryText(current, secondaryMode) != null ||
+                (secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING && jyutpingEligible)
             val itemHeightPx = with(density) {
                 ((if (hasSecondary) 96 + secondarySpacing - 6 else 54) * fontScale).roundToInt().coerceAtLeast(1).dp.toPx()
             }
@@ -416,6 +423,9 @@ fun FullScreenLyricsList(
                         inactiveBlur = if (isUserScrolling) 0f else lyricsStyle?.inactiveBlur ?: 0f,
                         secondaryMode = secondaryMode,
                         secondarySpacing = secondarySpacing,
+                        jyutpingEligible = jyutpingEligible,
+                        jyutpingShowTone = jyutpingShowTone,
+                        jyutpingTailHighlight = jyutpingTailHighlight,
                         advancedKaraokeEffect = advancedKaraokeEffect,
                         isPlaying = isPlaying,
                         springOffsetProvider = springOffsetProvider,

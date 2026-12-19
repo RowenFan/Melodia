@@ -31,6 +31,10 @@ import com.lin0721.linmusic.desktop.ui.artist.TabBar
 import com.lin0721.linmusic.desktop.ui.player.PlayerSlider
 import com.lin0721.linmusic.desktop.ui.settings.SettingSwitch
 import com.lin0721.linmusic.desktop.ui.theme.DesktopColors
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_JYUTPING
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_NONE
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_ROMA
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_TRANSLATION
 import kotlin.math.roundToInt
 
 private val PanelWidth = 340.dp
@@ -40,10 +44,15 @@ private val AlignmentOptions: List<Pair<String, String>>
     get() = listOf("left" to AppI18n.current.player.lyrics.alignLeft, "center" to AppI18n.current.settingsDetail.lyrics.floatingAlignCenterShort, "right" to AppI18n.current.player.lyrics.alignRight)
 
 // 副行可选项：没有对应数据的选项不出现，“仅原词”始终可选
-fun secondaryOptions(hasTranslation: Boolean, hasRoma: Boolean): List<Pair<String, String>> = buildList {
-    if (hasTranslation) add("translation" to AppI18n.current.player.lyrics.secondaryTranslation)
-    if (hasRoma) add("roma" to AppI18n.current.player.lyrics.secondaryRoma)
-    add("none" to AppI18n.current.player.lyrics.secondaryOriginalOnly)
+fun secondaryOptions(
+    hasTranslation: Boolean,
+    hasRoma: Boolean,
+    hasJyutping: Boolean = false
+): List<Pair<String, String>> = buildList {
+    if (hasTranslation) add(LYRIC_SECONDARY_MODE_TRANSLATION to AppI18n.current.player.lyrics.secondaryTranslation)
+    if (hasRoma) add(LYRIC_SECONDARY_MODE_ROMA to AppI18n.current.player.lyrics.secondaryRoma)
+    if (hasJyutping) add(LYRIC_SECONDARY_MODE_JYUTPING to AppI18n.current.player.lyrics.secondaryJyutping)
+    add(LYRIC_SECONDARY_MODE_NONE to AppI18n.current.player.lyrics.secondaryOriginalOnly)
 }
 
 // 全屏歌词的显示设置：字号、间距、对齐、副行与动效开关，改动立即生效并写入偏好
@@ -53,9 +62,10 @@ fun LyricsSettingsPanel(
     actions: LyricsViewSettingsActions,
     hasTranslation: Boolean,
     hasRoma: Boolean,
+    hasJyutping: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val options = remember(hasTranslation, hasRoma) { secondaryOptions(hasTranslation, hasRoma) }
+    val options = remember(hasTranslation, hasRoma, hasJyutping) { secondaryOptions(hasTranslation, hasRoma, hasJyutping) }
     Column(
         modifier.width(PanelWidth).heightIn(max = PanelMaxHeight)
             .themedShadow(16.dp, RoundedCornerShape(12.dp))
@@ -83,6 +93,20 @@ fun LyricsSettingsPanel(
         }
         ChoiceSetting(S.desktop.secondaryLyricText) {
             TabBar(options.map { it.first }, settings.secondaryMode, { key -> options.first { it.first == key }.second }, actions.setSecondaryMode, small = true)
+        }
+        if (settings.secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING && hasJyutping) {
+            SwitchSetting(
+                S.player.lyrics.jyutpingShowToneTitle,
+                S.player.lyrics.secondaryJyutping,
+                settings.jyutpingShowTone,
+                actions.setJyutpingShowTone
+            )
+            SwitchSetting(
+                S.player.lyrics.jyutpingTailHighlightTitle,
+                S.player.lyrics.jyutpingTailHighlightSubtitle,
+                settings.jyutpingTailHighlight,
+                actions.setJyutpingTailHighlight
+            )
         }
 
         SwitchSetting(S.player.lyrics.sourceNeteaseTitle, S.player.lyrics.sourceNeteaseSubtitle, settings.neteaseEnabled, actions.setNeteaseEnabled)

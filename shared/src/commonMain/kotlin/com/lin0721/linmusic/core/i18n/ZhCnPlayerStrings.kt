@@ -220,7 +220,15 @@ internal val ZhCnPlayerStrings: PlayerStrings = object : PlayerStrings {
         override val secondaryTextLabel = "副文本"
         override val secondaryTranslation = "翻译"
         override val secondaryRoma = "罗马音"
+        override val secondaryJyutping = "标准粤拼"
         override val secondaryOriginalOnly = "仅原词"
+        override val secondaryNoneMenuLabel = "无注音"
+        override val secondaryTranslationMenuLabel = "歌词翻译"
+        override val secondaryRomaMenuLabel = "自带罗马音"
+        override val jyutpingShowToneTitle = "显示声调数字"
+        override val jyutpingTailHighlightTitle = "尾音高亮 (-m/-p/-t/-k)"
+        override val jyutpingTailHighlightSubtitle = "淡色标出闭口 -m 与入声 -p/-t/-k 尾字母"
+        override val secondaryModeMenuDesc = "切换歌词注音与翻译"
 
         override val sourceNeteaseTitle = "启用网易云歌词源"
         override val sourceNeteaseSubtitle = "提供歌词、翻译与逐字歌词"
@@ -241,6 +249,7 @@ internal val ZhCnPlayerStrings: PlayerStrings = object : PlayerStrings {
 
         override val badgeRomaPrimary = "音"
         override val badgeTranslationPrimary = "文"
+        override val badgeJyutpingPrimary = "粤"
         override val badgeSecondaryChar = "A"
 
         override val statusBarLyricChannelName = "状态栏歌词"
@@ -334,6 +343,8 @@ internal val ZhCnPlayerStrings: PlayerStrings = object : PlayerStrings {
         override val pickQualityButton = "选音质"
         override val podcastSpeedTitle = "播客倍速"
         override val podcastSpeedSubtitle = "仅对播客生效 · 自动记忆当前倍速"
+        override val musicSpeedTitle = "播放倍速"
+        override val musicSpeedSubtitle = "仅对本次听歌生效 · 重启后恢复原速"
         override val podcastSpeedReset = "恢复 1.0x"
         override val speedSlow = "慢速细听"
         override val speedNormal = "原速播放"

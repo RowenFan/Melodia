@@ -17,6 +17,8 @@ object OpenSourceCredits {
         OpenSourceCredit("qq-music-api", "https://github.com/Rain120/qq-music-api", "QQ 音乐接口参考"),
         OpenSourceCredit("Mei", "https://github.com/ljyh223/Mei", "QQ 音乐歌词解析参考"),
         OpenSourceCredit("AMLL 歌词库", "https://github.com/amll-dev/amll-ttml-db", "TTML 逐字歌词、对唱与背景和声歌词来源"),
+        OpenSourceCredit("ToJyutping", "https://github.com/CanCLID/ToJyutping", "标准粤拼（Jyutping）词库与转换算法参考"),
+        OpenSourceCredit("OpenCC", "https://github.com/BYVoid/OpenCC", "简转香港繁体词典（Apache-2.0）"),
         OpenSourceCredit("SPlayer", "https://github.com/SPlayer-Dev/SPlayer", "现代流媒体架构设计启发"),
         OpenSourceCredit("Spotify", "https://spotify.com", "移动端流媒体交互范式与 UI/UX 体验灵感"),
         OpenSourceCredit("node-vibrant", "https://github.com/Vibrant-Colors/node-vibrant", "取色算法参考"),

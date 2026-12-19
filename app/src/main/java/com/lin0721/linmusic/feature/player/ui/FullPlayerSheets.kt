@@ -218,6 +218,7 @@ fun FullPlayerSheets(
     if (showSpeedSheet) {
         PodcastSpeedPickerSheet(
             currentSpeed = playbackSpeed,
+            isPodcast = isPodcast,
             onSpeedSelected = onSpeedSelected,
             onDismiss = onSpeedDismiss
         )

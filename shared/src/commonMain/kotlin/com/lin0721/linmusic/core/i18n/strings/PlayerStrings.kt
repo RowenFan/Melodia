@@ -202,7 +202,15 @@ interface PlayerLyricStrings {
     val secondaryTextLabel: String
     val secondaryTranslation: String
     val secondaryRoma: String
+    val secondaryJyutping: String
     val secondaryOriginalOnly: String
+    val secondaryNoneMenuLabel: String
+    val secondaryTranslationMenuLabel: String
+    val secondaryRomaMenuLabel: String
+    val jyutpingShowToneTitle: String
+    val jyutpingTailHighlightTitle: String
+    val jyutpingTailHighlightSubtitle: String
+    val secondaryModeMenuDesc: String
 
     val sourceNeteaseTitle: String
     val sourceNeteaseSubtitle: String
@@ -223,6 +231,7 @@ interface PlayerLyricStrings {
 
     val badgeRomaPrimary: String
     val badgeTranslationPrimary: String
+    val badgeJyutpingPrimary: String
     val badgeSecondaryChar: String
 
     val statusBarLyricChannelName: String
@@ -322,6 +331,8 @@ interface PlayerAudioStrings {
     val pickQualityButton: String
     val podcastSpeedTitle: String
     val podcastSpeedSubtitle: String
+    val musicSpeedTitle: String
+    val musicSpeedSubtitle: String
     val podcastSpeedReset: String
     val speedSlow: String
     val speedNormal: String

@@ -35,6 +35,14 @@ class LyricsViewSettingsTest {
         assertEquals(listOf("none"), secondaryOptions(hasTranslation = false, hasRoma = false).map { it.first })
         assertEquals(listOf("translation", "none"), secondaryOptions(hasTranslation = true, hasRoma = false).map { it.first })
         assertEquals(listOf("translation", "roma", "none"), secondaryOptions(hasTranslation = true, hasRoma = true).map { it.first })
+        assertEquals(
+            listOf("translation", "roma", "jyutping", "none"),
+            secondaryOptions(hasTranslation = true, hasRoma = true, hasJyutping = true).map { it.first }
+        )
+        assertEquals(
+            listOf("jyutping", "none"),
+            secondaryOptions(hasTranslation = false, hasRoma = false, hasJyutping = true).map { it.first }
+        )
     }
 
     @Test

@@ -5,15 +5,26 @@ import com.lin0721.linmusic.core.ui.theme.melodiaNumberStyle
 import com.lin0721.linmusic.core.ui.components.MelodiaSwitch
 import com.lin0721.linmusic.core.ui.components.PlayPauseIcon
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
@@ -76,6 +87,7 @@ import com.lin0721.linmusic.core.plugin.CONTROL_BUTTONS
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayout
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayoutConfig
 import com.lin0721.linmusic.core.ui.icons.MelodiaIcons
+import com.lin0721.linmusic.core.ui.icons.Check
 import com.lin0721.linmusic.core.ui.icons.Repeat
 import com.lin0721.linmusic.core.ui.icons.RepeatOne
 import com.lin0721.linmusic.core.ui.icons.Shuffle
@@ -84,16 +96,322 @@ import com.lin0721.linmusic.core.ui.icons.SkipPrevious
 import com.lin0721.linmusic.core.ui.icons.Delete
 import com.lin0721.linmusic.core.ui.icons.MoreVert
 import com.lin0721.linmusic.core.ui.icons.Share
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_JYUTPING
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_NONE
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_ROMA
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_TRANSLATION
+
+private val PopupEnterEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
 
 // ────────────────────────────────────────────────────────────────────────────
-// 全屏歌词操作工具栏（翻译/罗马音切换、分享、快捷歌词设置）
+// 注音/翻译切换按钮与向上弹出的紧凑菜单（竖屏全屏歌词与平板横屏共用）
+// ────────────────────────────────────────────────────────────────────────────
+@Composable
+fun SecondaryLyricModeButton(
+    secondaryMode: String,
+    hasTranslation: Boolean,
+    hasRoma: Boolean,
+    hasJyutping: Boolean,
+    jyutpingShowTone: Boolean,
+    jyutpingTailHighlight: Boolean,
+    onSelectSecondaryMode: (String) -> Unit,
+    onJyutpingShowToneChange: (Boolean) -> Unit,
+    onJyutpingTailHighlightChange: (Boolean) -> Unit,
+    onMenuExpandedChange: (Boolean) -> Unit = {},
+    badgeAlignment: Alignment = Alignment.CenterStart,
+    popupAlignment: Alignment = Alignment.BottomStart,
+    activeBadgeTint: Color = MelodiaColors.TextPrimary,
+    inactiveBadgeTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    primaryFontSizeSp: Float = 16f,
+    secondaryFontSizeSp: Float = 11f,
+    modifier: Modifier = Modifier
+) {
+    val lyricsStrings = S.player.lyrics
+    val motion = LocalUiMotion.current
+    val density = LocalDensity.current
+    var menuExpanded by remember { mutableStateOf(false) }
+    var popupMounted by remember { mutableStateOf(false) }
+    val popupProgress = remember { Animatable(0f) }
+
+    val setExpanded: (Boolean) -> Unit = { open ->
+        menuExpanded = open
+        onMenuExpandedChange(open)
+    }
+
+    LaunchedEffect(menuExpanded, motion.enabled) {
+        if (menuExpanded) {
+            popupMounted = true
+            if (motion.enabled) {
+                popupProgress.animateTo(1f, androidx.compose.animation.core.tween(210, easing = PopupEnterEasing))
+            } else {
+                popupProgress.snapTo(1f)
+            }
+        } else if (popupMounted) {
+            if (motion.enabled) {
+                popupProgress.animateTo(0f, androidx.compose.animation.core.tween(150, easing = FastOutSlowInEasing))
+            } else {
+                popupProgress.snapTo(0f)
+            }
+            popupMounted = false
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { onMenuExpandedChange(false) }
+    }
+
+    val hasAnyOption = hasTranslation || hasRoma || hasJyutping
+    val isCurrentAvailable = when (secondaryMode) {
+        LYRIC_SECONDARY_MODE_TRANSLATION -> hasTranslation
+        LYRIC_SECONDARY_MODE_ROMA -> hasRoma
+        LYRIC_SECONDARY_MODE_JYUTPING -> hasJyutping
+        else -> false
+    }
+    val (badgeText, badgeSub) = when {
+        secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING && hasJyutping ->
+            lyricsStrings.badgeJyutpingPrimary to lyricsStrings.badgeSecondaryChar
+        secondaryMode == LYRIC_SECONDARY_MODE_ROMA && hasRoma ->
+            lyricsStrings.badgeRomaPrimary to lyricsStrings.badgeSecondaryChar
+        else -> lyricsStrings.badgeTranslationPrimary to lyricsStrings.badgeSecondaryChar
+    }
+    val badgeTint = when {
+        !hasAnyOption -> inactiveBadgeTint.copy(alpha = 0.35f)
+        secondaryMode == LYRIC_SECONDARY_MODE_NONE || !isCurrentAvailable -> inactiveBadgeTint.copy(alpha = 0.65f)
+        else -> activeBadgeTint
+    }
+    val canOpenMenu = hasAnyOption || secondaryMode != LYRIC_SECONDARY_MODE_NONE
+
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .pressable(if (canOpenMenu) MelodiaPress.Icon else MelodiaPress.None) {
+                    if (canOpenMenu) setExpanded(!menuExpanded)
+                },
+            contentAlignment = badgeAlignment
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = badgeText,
+                    color = badgeTint,
+                    fontSize = primaryFontSizeSp.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = badgeSub,
+                    color = badgeTint,
+                    fontSize = secondaryFontSizeSp.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(start = 1.dp, bottom = 1.dp)
+                )
+            }
+        }
+
+        if (popupMounted) {
+            val offsetYPx = -with(density) { 46.dp.roundToPx() }
+            val slidePx = with(density) { 6.dp.toPx() }
+            val originX = if (popupAlignment == Alignment.BottomEnd) 1f else 0f
+            Popup(
+                alignment = popupAlignment,
+                offset = IntOffset(0, offsetYPx),
+                onDismissRequest = { setExpanded(false) },
+                properties = PopupProperties(focusable = true)
+            ) {
+                val p = popupProgress.value
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 4.dp,
+                    shadowElevation = 12.dp,
+                    border = BorderStroke(0.5.dp, MelodiaColors.Overlay.copy(alpha = 0.14f)),
+                    modifier = Modifier
+                        .widthIn(min = 216.dp, max = 256.dp)
+                        .graphicsLayer {
+                            alpha = p
+                            val s = 0.95f + 0.05f * p
+                            scaleX = s
+                            scaleY = s
+                            translationY = (1f - p) * slidePx
+                            transformOrigin = TransformOrigin(originX, 1f)
+                        }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        SecondaryModeMenuItem(
+                            label = lyricsStrings.secondaryNoneMenuLabel,
+                            selected = secondaryMode == LYRIC_SECONDARY_MODE_NONE,
+                            enabled = true,
+                            onClick = {
+                                onSelectSecondaryMode(LYRIC_SECONDARY_MODE_NONE)
+                                setExpanded(false)
+                            }
+                        )
+                        if (hasTranslation) {
+                            SecondaryModeMenuItem(
+                                label = lyricsStrings.secondaryTranslationMenuLabel,
+                                selected = secondaryMode == LYRIC_SECONDARY_MODE_TRANSLATION,
+                                enabled = true,
+                                onClick = {
+                                    onSelectSecondaryMode(LYRIC_SECONDARY_MODE_TRANSLATION)
+                                    setExpanded(false)
+                                }
+                            )
+                        }
+                        if (hasRoma) {
+                            SecondaryModeMenuItem(
+                                label = lyricsStrings.secondaryRomaMenuLabel,
+                                selected = secondaryMode == LYRIC_SECONDARY_MODE_ROMA,
+                                enabled = true,
+                                onClick = {
+                                    onSelectSecondaryMode(LYRIC_SECONDARY_MODE_ROMA)
+                                    setExpanded(false)
+                                }
+                            )
+                        }
+                        if (hasJyutping) {
+                            SecondaryModeMenuItem(
+                                label = lyricsStrings.secondaryJyutping,
+                                selected = secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING,
+                                enabled = true,
+                                onClick = {
+                                    if (secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING) {
+                                        setExpanded(false)
+                                    } else {
+                                        onSelectSecondaryMode(LYRIC_SECONDARY_MODE_JYUTPING)
+                                    }
+                                }
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING && hasJyutping,
+                            enter = fadeIn(motion.tween(180)) + expandVertically(motion.tween(200, easing = PopupEnterEasing)),
+                            exit = fadeOut(motion.tween(120)) + shrinkVertically(motion.tween(150))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                HorizontalDivider(
+                                    color = MelodiaColors.Overlay.copy(alpha = 0.12f),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                                SecondaryMenuToggleRow(
+                                    label = lyricsStrings.jyutpingShowToneTitle,
+                                    checked = jyutpingShowTone,
+                                    onCheckedChange = onJyutpingShowToneChange
+                                )
+                                SecondaryMenuToggleRow(
+                                    label = lyricsStrings.jyutpingTailHighlightTitle,
+                                    checked = jyutpingTailHighlight,
+                                    onCheckedChange = onJyutpingTailHighlightChange
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SecondaryModeMenuItem(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val bgColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent
+    val textColor = when {
+        !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+        selected -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(bgColor)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
+        )
+        if (selected) {
+            Icon(
+                imageVector = MelodiaIcons.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SecondaryMenuToggleRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(start = 10.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 12.sp,
+            maxLines = 1,
+            modifier = Modifier.weight(1f).padding(end = 6.dp)
+        )
+        MelodiaSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.graphicsLayer(scaleX = 0.76f, scaleY = 0.76f),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.primary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            )
+        )
+    }
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// 全屏歌词操作工具栏（翻译/罗马音/粤拼切换、分享、快捷歌词设置）
 // ────────────────────────────────────────────────────────────────────────────
 @Composable
 fun FullScreenLyricsToolbar(
     secondaryMode: String,
     hasTranslation: Boolean,
     hasRoma: Boolean,
-    onToggleSecondaryMode: () -> Unit,
+    hasJyutping: Boolean,
+    jyutpingShowTone: Boolean,
+    jyutpingTailHighlight: Boolean,
+    onSelectSecondaryMode: (String) -> Unit,
+    onJyutpingShowToneChange: (Boolean) -> Unit,
+    onJyutpingTailHighlightChange: (Boolean) -> Unit,
+    onMenuExpandedChange: (Boolean) -> Unit = {},
+    playbackSpeed: Float = 1.0f,
+    onSpeedClick: (() -> Unit)? = null,
     onShareClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -104,41 +422,28 @@ fun FullScreenLyricsToolbar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 左侧：翻译/罗马音多态切换按钮（文A / 音A）
-        val hasAnySecondary = hasTranslation || hasRoma
-        val (badgeText, badgeSub) = when (secondaryMode) {
-            "roma" -> lyricsStrings.badgeRomaPrimary to lyricsStrings.badgeSecondaryChar
-            else -> lyricsStrings.badgeTranslationPrimary to lyricsStrings.badgeSecondaryChar
-        }
-        val badgeTint = when {
-            !hasAnySecondary -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-            secondaryMode == "none" -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-            else -> MelodiaColors.TextPrimary
-        }
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .pressable(if (hasAnySecondary) MelodiaPress.Icon else MelodiaPress.None) {
-                    if (hasAnySecondary) onToggleSecondaryMode()
-                },
-            contentAlignment = Alignment.CenterStart
+        // 左侧：翻译/罗马音/标准粤拼紧凑菜单按钮（文A / 音A / 粤A）+ 播放倍速胶囊
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(MelodiaSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Text(
-                    text = badgeText,
-                    color = badgeTint,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = badgeSub,
-                    color = badgeTint,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(start = 1.dp, bottom = 1.dp)
+            SecondaryLyricModeButton(
+                secondaryMode = secondaryMode,
+                hasTranslation = hasTranslation,
+                hasRoma = hasRoma,
+                hasJyutping = hasJyutping,
+                jyutpingShowTone = jyutpingShowTone,
+                jyutpingTailHighlight = jyutpingTailHighlight,
+                onSelectSecondaryMode = onSelectSecondaryMode,
+                onJyutpingShowToneChange = onJyutpingShowToneChange,
+                onJyutpingTailHighlightChange = onJyutpingTailHighlightChange,
+                onMenuExpandedChange = onMenuExpandedChange
+            )
+
+            if (onSpeedClick != null) {
+                PodcastSpeedChipButton(
+                    speed = playbackSpeed,
+                    onClick = onSpeedClick
                 )
             }
         }
@@ -380,6 +685,11 @@ fun FullScreenLyricsSettingsSheet(
     onSecondaryModeChange: (String) -> Unit,
     hasTranslation: Boolean,
     hasRoma: Boolean,
+    hasJyutping: Boolean = false,
+    jyutpingShowTone: Boolean = false,
+    onJyutpingShowToneChange: (Boolean) -> Unit = {},
+    jyutpingTailHighlight: Boolean = false,
+    onJyutpingTailHighlightChange: (Boolean) -> Unit = {},
     advancedKaraokeEffect: Boolean = true,
     onAdvancedKaraokeEffectChange: (Boolean) -> Unit = {},
     springScroll: Boolean = false,
@@ -583,11 +893,14 @@ fun FullScreenLyricsSettingsSheet(
                             fontSize = 13.sp,
                             modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)
                         )
-                        val secondaryOptions = listOf(
-                            "translation" to (lyricsStrings.secondaryTranslation to hasTranslation),
-                            "roma" to (lyricsStrings.secondaryRoma to hasRoma),
-                            "none" to (lyricsStrings.secondaryOriginalOnly to true)
-                        )
+                        val secondaryOptions = buildList {
+                            add(LYRIC_SECONDARY_MODE_TRANSLATION to (lyricsStrings.secondaryTranslation to hasTranslation))
+                            add(LYRIC_SECONDARY_MODE_ROMA to (lyricsStrings.secondaryRoma to hasRoma))
+                            if (hasJyutping) {
+                                add(LYRIC_SECONDARY_MODE_JYUTPING to (lyricsStrings.secondaryJyutping to true))
+                            }
+                            add(LYRIC_SECONDARY_MODE_NONE to (lyricsStrings.secondaryOriginalOnly to true))
+                        }
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             secondaryOptions.forEachIndexed { index, (key, pair) ->
                                 val (label, isAvailable) = pair
@@ -602,10 +915,36 @@ fun FullScreenLyricsSettingsSheet(
                                 ) {
                                     Text(
                                         text = if (isAvailable) label else lyricsStrings.unavailableSuffix(label),
-                                        fontSize = 13.sp,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                                     )
                                 }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING && hasJyutping,
+                            enter = fadeIn(motion.tween(180)) + expandVertically(motion.tween(200, easing = PopupEnterEasing)),
+                            exit = fadeOut(motion.tween(120)) + shrinkVertically(motion.tween(150))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp)
+                            ) {
+                                LyricCompactSwitchRow(
+                                    title = lyricsStrings.jyutpingShowToneTitle,
+                                    checked = jyutpingShowTone,
+                                    onCheckedChange = onJyutpingShowToneChange
+                                )
+                                LyricCompactSwitchRow(
+                                    title = lyricsStrings.jyutpingTailHighlightTitle,
+                                    subtitle = lyricsStrings.jyutpingTailHighlightSubtitle,
+                                    checked = jyutpingTailHighlight,
+                                    onCheckedChange = onJyutpingTailHighlightChange
+                                )
                             }
                         }
                         }
@@ -695,7 +1034,15 @@ fun FullScreenControls(
     secondaryMode: String,
     hasTranslation: Boolean,
     hasRoma: Boolean,
-    onToggleSecondaryMode: () -> Unit,
+    hasJyutping: Boolean = false,
+    jyutpingShowTone: Boolean = false,
+    jyutpingTailHighlight: Boolean = false,
+    onSelectSecondaryMode: (String) -> Unit,
+    onJyutpingShowToneChange: (Boolean) -> Unit = {},
+    onJyutpingTailHighlightChange: (Boolean) -> Unit = {},
+    onMenuExpandedChange: (Boolean) -> Unit = {},
+    playbackSpeed: Float = 1.0f,
+    onSpeedClick: (() -> Unit)? = null,
     onShareLyrics: () -> Unit,
     onLyricsSettingsClick: () -> Unit,
     isPersonalFm: Boolean = false,
@@ -734,12 +1081,20 @@ fun FullScreenControls(
                 .fillMaxWidth()
                 .widthIn(max = 720.dp)
         ) {
-            // 1. 顶部插入操作工具栏（翻译/罗马音多态切换、分享、歌词设置）
+            // 1. 顶部插入操作工具栏（翻译/罗马音/标准粤拼菜单切换、分享、歌词设置）
         FullScreenLyricsToolbar(
             secondaryMode = secondaryMode,
             hasTranslation = hasTranslation,
             hasRoma = hasRoma,
-            onToggleSecondaryMode = onToggleSecondaryMode,
+            hasJyutping = hasJyutping,
+            jyutpingShowTone = jyutpingShowTone,
+            jyutpingTailHighlight = jyutpingTailHighlight,
+            onSelectSecondaryMode = onSelectSecondaryMode,
+            onJyutpingShowToneChange = onJyutpingShowToneChange,
+            onJyutpingTailHighlightChange = onJyutpingTailHighlightChange,
+            onMenuExpandedChange = onMenuExpandedChange,
+            playbackSpeed = playbackSpeed,
+            onSpeedClick = onSpeedClick,
             onShareClick = onShareLyrics,
             onSettingsClick = onLyricsSettingsClick
         )

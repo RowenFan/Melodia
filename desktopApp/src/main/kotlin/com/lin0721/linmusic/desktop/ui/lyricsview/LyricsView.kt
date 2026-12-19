@@ -99,6 +99,7 @@ import com.lin0721.linmusic.core.player.PlaybackController
 import com.lin0721.linmusic.core.player.QueueSourceDestination
 import com.lin0721.linmusic.core.player.SimilarRoamingController
 import com.lin0721.linmusic.core.player.resolveQueueSourceDestination
+import com.lin0721.linmusic.core.player.domain.JyutpingConverter
 import com.lin0721.linmusic.core.player.domain.LyricLine
 import com.lin0721.linmusic.core.ui.font.LocalMelodiaFonts
 import com.lin0721.linmusic.core.plugin.HostAction
@@ -146,6 +147,7 @@ import com.lin0721.linmusic.desktop.ui.shell.openQueueSource
 import com.lin0721.linmusic.desktop.ui.theme.DesktopColors
 import com.lin0721.linmusic.desktop.ui.theme.DesktopDimens
 import com.lin0721.linmusic.desktop.ui.track.artistLinks
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_JYUTPING
 import com.lin0721.linmusic.feature.player.presentation.LyricSpringEngine
 import com.lin0721.linmusic.feature.player.presentation.LyricsPlaceholder
 import com.lin0721.linmusic.feature.player.presentation.hasSecondaryText
@@ -237,6 +239,7 @@ fun LyricsViewOverlay(
             track = track,
             currentIndex = currentIndex,
             lines = detail.lyrics,
+            songLanguage = detail.songWiki?.language.orEmpty(),
             isLoading = detail.isLyricsLoading,
             primaryIndex = primaryIndex,
             activeIndices = activeIndices,
@@ -281,6 +284,7 @@ private fun LyricsViewContent(
     track: NowPlaying,
     currentIndex: Int,
     lines: List<LyricLine>,
+    songLanguage: String,
     isLoading: Boolean,
     primaryIndex: Int,
     activeIndices: Set<Int>,
@@ -307,6 +311,34 @@ private fun LyricsViewContent(
     val immersive = rememberLyricsViewColors(base)
     val hasTranslation = remember(lines) { hasSecondaryText(lines, "translation") }
     val hasRoma = remember(lines) { hasSecondaryText(lines, "roma") }
+    val hasJyutping = remember(lines, songLanguage, track.title) {
+        JyutpingConverter.isCantoneseTrack(lines, songLanguage, track.title)
+    }
+    val effectiveSettings = remember(settings, hasJyutping) {
+        if (hasJyutping) settings.copy(secondaryMode = settings.cantoneseSecondaryMode) else settings
+    }
+    val effectiveActions = remember(actions, hasJyutping) {
+        if (!hasJyutping) {
+            actions
+        } else {
+            LyricsViewSettingsActions(
+                setFontSize = actions.setFontSize,
+                setLineSpacing = actions.setLineSpacing,
+                setSecondarySpacing = actions.setSecondarySpacing,
+                setAlignment = actions.setAlignment,
+                setSecondaryMode = actions.setCantoneseSecondaryMode,
+                setCantoneseSecondaryMode = actions.setCantoneseSecondaryMode,
+                setJyutpingShowTone = actions.setJyutpingShowTone,
+                setJyutpingTailHighlight = actions.setJyutpingTailHighlight,
+                setAdvancedEffect = actions.setAdvancedEffect,
+                onSpringScroll = actions.onSpringScroll,
+                setNeteaseEnabled = actions.setNeteaseEnabled,
+                setQqEnabled = actions.setQqEnabled,
+                setAmllEnabled = actions.setAmllEnabled,
+                setAutoHideControls = actions.setAutoHideControls
+            )
+        }
+    }
     val playSource by controller.playSource.collectAsState()
     val playContext by controller.playContext.collectAsState()
     val currentQueueItem by controller.currentQueueItem.collectAsState()
@@ -416,7 +448,8 @@ private fun LyricsViewContent(
                             lines = shown.lines,
                             primaryIndex = if (isCurrentPage) primaryIndex else -1,
                             activeIndices = if (isCurrentPage) activeIndices else emptySet(),
-                            settings = settings,
+                            settings = effectiveSettings,
+                            jyutpingEligible = if (isCurrentPage) hasJyutping else JyutpingConverter.isCantoneseTrack(shown.lines, title = shown.track.title),
                             isPlaying = isPlaying,
                             clock = clock,
                             onSeek = onSeek,
@@ -518,7 +551,7 @@ private fun LyricsViewContent(
                         isFullscreen = isFullscreen,
                         settingsOpen = settingsOpen,
                         onSettingsOpenChange = { settingsOpen = it },
-                        settingsContent = { LyricsSettingsPanel(settings, actions, hasTranslation, hasRoma) },
+                        settingsContent = { LyricsSettingsPanel(effectiveSettings, effectiveActions, hasTranslation, hasRoma, hasJyutping) },
                         onShowMoreMenu = onShowMoreMenu,
                         onToggleFullscreen = onToggleFullscreen,
                         onClose = onClose,
@@ -540,7 +573,7 @@ private fun LyricsViewContent(
                         isFullscreen = isFullscreen,
                         settingsOpen = settingsOpen,
                         onSettingsOpenChange = { settingsOpen = it },
-                        settingsContent = { LyricsSettingsPanel(settings, actions, hasTranslation, hasRoma) },
+                        settingsContent = { LyricsSettingsPanel(effectiveSettings, effectiveActions, hasTranslation, hasRoma, hasJyutping) },
                         onShowMoreMenu = onShowMoreMenu,
                         onToggleFullscreen = onToggleFullscreen,
                         onClose = onClose
@@ -755,6 +788,7 @@ private fun LyricsList(
     primaryIndex: Int,
     activeIndices: Set<Int>,
     settings: LyricsViewSettings,
+    jyutpingEligible: Boolean = false,
     isPlaying: Boolean,
     clock: () -> Long,
     onSeek: (Long) -> Unit,
@@ -914,6 +948,7 @@ private fun LyricsList(
                     line = line,
                     active = active,
                     secondary = secondaryText(line, settings.secondaryMode),
+                    jyutpingEligible = jyutpingEligible,
                     settings = settings,
                     isPlaying = isPlaying,
                     clock = clock,
@@ -1011,6 +1046,7 @@ private fun LyricsRow(
     line: LyricLine,
     active: Boolean,
     secondary: String?,
+    jyutpingEligible: Boolean,
     settings: LyricsViewSettings,
     isPlaying: Boolean,
     clock: () -> Long,
@@ -1071,19 +1107,30 @@ private fun LyricsRow(
         horizontalAlignment = alignment.horizontal
     ) {
         val lyricFont = LocalMelodiaFonts.current.lyrics
-        val hasRuby = remember(line) { line.words.any { it.ruby.isNotEmpty() } }
-        if (line.words.isNotEmpty() && (active || hasRuby)) {
+        val jyutpingActive = settings.secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING && jyutpingEligible
+        val effectiveLine = remember(line, jyutpingActive, settings.jyutpingShowTone) {
+            if (jyutpingActive) JyutpingConverter.applyToLine(line, settings.jyutpingShowTone) ?: line else line
+        }
+        val isJyutpingLine = jyutpingActive && effectiveLine !== line
+        val hasTimedWords = line.words.isNotEmpty()
+        val hasRuby = remember(effectiveLine) { effectiveLine.words.any { it.ruby.isNotEmpty() } }
+        if ((hasTimedWords && (active || hasRuby)) || isJyutpingLine) {
             KaraokeText(
-                line = line,
+                line = effectiveLine,
                 positionProvider = clock,
-                inactiveColor = if (active) InactiveColor else color,
+                inactiveColor = if (hasTimedWords && active) InactiveColor else color,
                 activeColor = LocalImmersiveColors.current.highlight,
                 fontSize = fontSize,
                 lineHeight = fontSize * 1.3f,
                 textAlign = alignment.textAlign,
                 isPlaying = isPlaying,
                 advancedEffect = settings.advancedEffect,
-                isActive = active
+                isActive = active,
+                isKaraoke = hasTimedWords,
+                rubyFontScale = if (isJyutpingLine) 0.56f else 0.48f,
+                rubyHorizontalPadding = if (isJyutpingLine) 4.dp else 0.dp,
+                visualLineGap = if (isJyutpingLine) 7.dp else 0.dp,
+                tailHighlight = isJyutpingLine && settings.jyutpingTailHighlight
             )
         } else {
             Text(
@@ -1110,7 +1157,7 @@ private fun LyricsRow(
             )
         }
         line.backgroundLine?.let { background ->
-            BackgroundVocal(background, active, alignment, settings, isPlaying, clock, fontScale)
+            BackgroundVocal(background, active, alignment, jyutpingEligible, settings, isPlaying, clock, fontScale)
         }
     }
 }
@@ -1121,6 +1168,7 @@ private fun BackgroundVocal(
     line: LyricLine,
     active: Boolean,
     alignment: RowAlignment,
+    jyutpingEligible: Boolean,
     settings: LyricsViewSettings,
     isPlaying: Boolean,
     clock: () -> Long,
@@ -1132,10 +1180,16 @@ private fun BackgroundVocal(
     val fontSize = (settings.backgroundFontSize.value * fontScale).sp
     Column(Modifier.fillMaxWidth(0.9f).padding(top = 8.dp), horizontalAlignment = alignment.horizontal) {
         val lyricFont = LocalMelodiaFonts.current.lyrics
-        val hasRuby = remember(line) { line.words.any { it.ruby.isNotEmpty() } }
-        if (line.words.isNotEmpty() && (active || hasRuby)) {
+        val jyutpingActive = settings.secondaryMode == LYRIC_SECONDARY_MODE_JYUTPING && jyutpingEligible
+        val effectiveLine = remember(line, jyutpingActive, settings.jyutpingShowTone) {
+            if (jyutpingActive) JyutpingConverter.applyToLine(line, settings.jyutpingShowTone) ?: line else line
+        }
+        val isJyutpingLine = jyutpingActive && effectiveLine !== line
+        val hasTimedWords = line.words.isNotEmpty()
+        val hasRuby = remember(effectiveLine) { effectiveLine.words.any { it.ruby.isNotEmpty() } }
+        if ((hasTimedWords && (active || hasRuby)) || isJyutpingLine) {
             KaraokeText(
-                line = line,
+                line = effectiveLine,
                 positionProvider = clock,
                 inactiveColor = inactive,
                 activeColor = activeColor,
@@ -1145,7 +1199,12 @@ private fun BackgroundVocal(
                 isPlaying = isPlaying,
                 advancedEffect = settings.advancedEffect,
                 fontWeight = FontWeight.Bold,
-                isActive = active
+                isActive = active,
+                isKaraoke = hasTimedWords,
+                rubyFontScale = if (isJyutpingLine) 0.54f else 0.48f,
+                rubyHorizontalPadding = if (isJyutpingLine) 3.5.dp else 0.dp,
+                visualLineGap = if (isJyutpingLine) 5.dp else 0.dp,
+                tailHighlight = isJyutpingLine && settings.jyutpingTailHighlight
             )
         } else {
             Text(

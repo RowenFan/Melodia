@@ -38,6 +38,9 @@ data class LyricsDisplaySettings(
     val fontSize: Int,
     val alignment: String,
     val secondaryMode: String,
+    val cantoneseSecondaryMode: String = "jyutping",
+    val jyutpingShowTone: Boolean = false,
+    val jyutpingTailHighlight: Boolean = false,
     val lineSpacing: Int,
     val secondarySpacing: Int,
     val karaokeAdvanced: Boolean,
@@ -50,6 +53,9 @@ fun rememberLyricsDisplaySettings(): LyricsDisplaySettings {
     val fontSize by preferences.fullScreenLyricTextSize.collectAsStateWithLifecycle(initialValue = 22)
     val alignment by preferences.fullScreenLyricAlignment.collectAsStateWithLifecycle(initialValue = "left")
     val secondaryMode by preferences.fullScreenLyricSecondaryMode.collectAsStateWithLifecycle(initialValue = "translation")
+    val cantoneseSecondaryMode by preferences.cantoneseLyricSecondaryMode.collectAsStateWithLifecycle(initialValue = "jyutping")
+    val jyutpingShowTone by preferences.fullScreenLyricJyutpingShowTone.collectAsStateWithLifecycle(initialValue = false)
+    val jyutpingTailHighlight by preferences.fullScreenLyricJyutpingTailHighlight.collectAsStateWithLifecycle(initialValue = false)
     val karaokeAdvanced by preferences.fullScreenKaraokeAdvancedEffect.collectAsStateWithLifecycle(initialValue = true)
     val springScroll by preferences.fullScreenLyricSpringScroll.collectAsStateWithLifecycle(initialValue = false)
     val lineSpacing by preferences.fullScreenLyricLineSpacing.collectAsStateWithLifecycle(initialValue = 24)
@@ -58,6 +64,9 @@ fun rememberLyricsDisplaySettings(): LyricsDisplaySettings {
         fontSize = fontSize.coerceIn(20, 40),
         alignment = alignment,
         secondaryMode = secondaryMode,
+        cantoneseSecondaryMode = cantoneseSecondaryMode,
+        jyutpingShowTone = jyutpingShowTone,
+        jyutpingTailHighlight = jyutpingTailHighlight,
         lineSpacing = lineSpacing,
         secondarySpacing = secondarySpacing,
         karaokeAdvanced = karaokeAdvanced,
@@ -127,6 +136,8 @@ fun EmbeddedLyricsView(
         lyricsStyle = rememberPluginLyricsStyle(),
         alignment = settings.alignment,
         secondaryMode = settings.secondaryMode,
+        jyutpingShowTone = settings.jyutpingShowTone,
+        jyutpingTailHighlight = settings.jyutpingTailHighlight,
         lineSpacing = settings.lineSpacing,
         secondarySpacing = settings.secondarySpacing,
         advancedKaraokeEffect = settings.karaokeAdvanced,

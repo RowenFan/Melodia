@@ -175,7 +175,8 @@ class PlayerManager(
     private var declaredQualityLevel: Pair<String, String?>? = null
     private var previousDeclaredQualityLevel: Pair<String, String?>? = null
 
-    // 当前有效播放倍速（仅播客模式应用记忆倍速，普通音乐固定 1.0x）
+    // 当前有效播放倍速：播客沿用持久化记忆倍速，普通音乐使用当前会话独立倍速（不串扰播客，重启后恢复 1.0x）
+    private val musicSpeed = MutableStateFlow(PodcastSpeedPolicy.DEFAULT_SPEED)
     private val _playbackSpeed = MutableStateFlow(PodcastSpeedPolicy.DEFAULT_SPEED)
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
     private var speedSaveJob: Job? = null
@@ -555,9 +556,10 @@ class PlayerManager(
         scope.launch {
             combine(
                 settingsPreferences.podcastSpeed,
+                musicSpeed,
                 playbackQueue.playContext
-            ) { storedSpeed, ctx ->
-                if (ctx == PlaybackController.CONTEXT_PODCAST) storedSpeed else PodcastSpeedPolicy.DEFAULT_SPEED
+            ) { storedPodcastSpeed, currentMusicSpeed, ctx ->
+                if (ctx == PlaybackController.CONTEXT_PODCAST) storedPodcastSpeed else currentMusicSpeed
             }.distinctUntilChanged().collect { effective ->
                 applyEffectivePlaybackSpeed(effective)
             }
@@ -647,6 +649,8 @@ class PlayerManager(
                 delay(PODCAST_SPEED_SAVE_DEBOUNCE_MS)
                 settingsPreferences.savePodcastSpeed(normalized)
             }
+        } else {
+            musicSpeed.value = normalized
         }
         applyEffectivePlaybackSpeed(normalized)
     }

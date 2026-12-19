@@ -533,6 +533,7 @@ interface SettingsAccountAboutStrings {
     val creditQqMusicApi: String
     val creditMei: String
     val creditAmllDb: String
+    val creditToJyutping: String
     val creditSPlayer: String
     val creditSpotify: String
     val creditNodeVibrant: String

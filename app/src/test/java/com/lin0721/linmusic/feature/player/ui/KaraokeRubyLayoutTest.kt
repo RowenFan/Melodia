@@ -229,4 +229,43 @@ class KaraokeRubyLayoutTest {
         assertEquals(20f, base1200[1].clipRight, 0.001f)
         assertEquals(20f, ruby1200[1].clipRight, 0.001f)
     }
+
+    @Test
+    fun `粤拼模式增加水平留白与多行行距避免相邻音节粘连或压字`() {
+        val units = listOf(
+            rubyUnit(
+                id = 0, text = "双", width = 22f, startMs = 0L, endMs = 500L,
+                rubies = listOf(rubySeg(0, "soeng1", width = 34f, startMs = 0L, endMs = 500L))
+            ),
+            rubyUnit(
+                id = 1, text = "眼", width = 22f, startMs = 500L, endMs = 1000L,
+                rubies = listOf(rubySeg(1, "ngaan5", width = 36f, startMs = 500L, endMs = 1000L))
+            )
+        )
+        // maxWidth = 80f：单位0 宽 34 + 6 = 40，单位1 宽 36 + 6 = 42，总宽 82 > 80 自动折成两行
+        val wrapped = layoutRubyUnits(
+            units = units,
+            maxWidth = 80f,
+            rubyGap = 2f,
+            textAlign = RubyHorizontalAlign.Start,
+            rubyHorizontalPadding = 3f,
+            visualLineGap = 4f
+        )
+        assertEquals(2, wrapped.lines.size)
+        assertEquals(wrapped.lines[0].bottom + 4f, wrapped.lines[1].top, 0.001f)
+
+        // maxWidth = 100f：同行内相邻粤拼间保留 6f 留白，不会零间距粘连
+        val singleLine = layoutRubyUnits(
+            units = units,
+            maxWidth = 100f,
+            rubyGap = 2f,
+            textAlign = RubyHorizontalAlign.Start,
+            rubyHorizontalPadding = 3f,
+            visualLineGap = 4f
+        )
+        assertEquals(1, singleLine.lines.size)
+        val firstRuby = singleLine.lines[0].rubies[0]
+        val secondRuby = singleLine.lines[0].rubies[1]
+        assertEquals(6f, secondRuby.left - firstRuby.right, 0.001f)
+    }
 }

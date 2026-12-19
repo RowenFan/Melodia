@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.lin0721.linmusic.core.player.PlayMode
+import com.lin0721.linmusic.core.player.domain.JyutpingConverter
 import com.lin0721.linmusic.core.player.domain.LyricLine
 import com.lin0721.linmusic.core.preferences.PlayerButtonLayout
 import com.lin0721.linmusic.core.ui.theme.uiSpring
@@ -65,6 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.lin0721.linmusic.core.ui.theme.LocalMelodiaWindowSizeClass
 import com.lin0721.linmusic.core.ui.theme.MelodiaWindowSizeClass
+import com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_JYUTPING
 import com.lin0721.linmusic.feature.player.presentation.hasSecondaryText
 import com.lin0721.linmusic.feature.player.share.LyricShareSheet
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,6 +89,7 @@ fun FullScreenLyricsView(
     songLink: String? = null,
     qrUrl: String? = null,
     songId: Long? = null,
+    songLanguage: String = "",
     base: Color,
     highlightColor: Color,
     onSeek: (Long) -> Unit,
@@ -104,6 +107,8 @@ fun FullScreenLyricsView(
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onMoreClick: () -> Unit,
+    playbackSpeed: Float = 1.0f,
+    onSpeedClick: (() -> Unit)? = null,
     sungColor: Color? = null,
     harmonySungColor: Color? = null,
     harmonyUnsungColor: Color? = null,
@@ -129,6 +134,9 @@ fun FullScreenLyricsView(
     val effectiveLyricTextSize = if (isExpanded) fullScreenLyricTextSize.coerceIn(20, 40) else fullScreenLyricTextSize
     val fullScreenLyricAlignment by settingsPreferences.fullScreenLyricAlignment.collectAsStateWithLifecycle(initialValue = "left")
     val fullScreenLyricSecondaryMode by settingsPreferences.fullScreenLyricSecondaryMode.collectAsStateWithLifecycle(initialValue = "translation")
+    val cantoneseLyricSecondaryMode by settingsPreferences.cantoneseLyricSecondaryMode.collectAsStateWithLifecycle(initialValue = LYRIC_SECONDARY_MODE_JYUTPING)
+    val fullScreenLyricJyutpingShowTone by settingsPreferences.fullScreenLyricJyutpingShowTone.collectAsStateWithLifecycle(initialValue = false)
+    val fullScreenLyricJyutpingTailHighlight by settingsPreferences.fullScreenLyricJyutpingTailHighlight.collectAsStateWithLifecycle(initialValue = false)
     val fullScreenKaraokeAdvancedEffect by settingsPreferences.fullScreenKaraokeAdvancedEffect.collectAsStateWithLifecycle(initialValue = true)
     val fullScreenLyricSpringScroll by settingsPreferences.fullScreenLyricSpringScroll.collectAsStateWithLifecycle(initialValue = false)
     val neteaseLyricsEnabled by settingsPreferences.neteaseLyricsEnabled.collectAsStateWithLifecycle(initialValue = true)
@@ -146,12 +154,17 @@ fun FullScreenLyricsView(
 
     val hasTranslation = remember(lyrics) { hasSecondaryText(lyrics, "translation") }
     val hasRoma = remember(lyrics) { hasSecondaryText(lyrics, "roma") }
+    val hasJyutping = remember(lyrics, songLanguage, title) {
+        JyutpingConverter.isCantoneseTrack(lyrics, songLanguage, title)
+    }
+    val effectiveSecondaryMode = if (hasJyutping) cantoneseLyricSecondaryMode else fullScreenLyricSecondaryMode
     var showSettingsSheet by remember { mutableStateOf(false) }
+    var showSecondaryMenu by remember { mutableStateOf(false) }
     var showShareSheet by remember { mutableStateOf(false) }
 
     val scheduleAutoHide: () -> Unit = {
         autoHideJob?.cancel()
-        if (fullScreenLyricAutoHideControls && !showSettingsSheet) {
+        if (fullScreenLyricAutoHideControls && !showSettingsSheet && !showSecondaryMenu) {
             autoHideJob = scope.launch {
                 delay(5000L)
                 areControlsVisible = false
@@ -175,8 +188,8 @@ fun FullScreenLyricsView(
         }
     }
 
-    LaunchedEffect(fullScreenLyricAutoHideControls, showSettingsSheet) {
-        if (!fullScreenLyricAutoHideControls || showSettingsSheet) {
+    LaunchedEffect(fullScreenLyricAutoHideControls, showSettingsSheet, showSecondaryMenu) {
+        if (!fullScreenLyricAutoHideControls || showSettingsSheet || showSecondaryMenu) {
             autoHideJob?.cancel()
             areControlsVisible = true
         } else {
@@ -195,25 +208,23 @@ fun FullScreenLyricsView(
     }
     val handleShareLyrics: () -> Unit = { showShareSheet = true }
 
-    val handleToggleSecondaryMode: () -> Unit = {
-        val nextMode = when {
-            hasTranslation && hasRoma -> when (fullScreenLyricSecondaryMode) {
-                "translation" -> "roma"
-                "roma" -> "none"
-                else -> "translation"
-            }
-            hasTranslation -> when (fullScreenLyricSecondaryMode) {
-                "translation" -> "none"
-                else -> "translation"
-            }
-            hasRoma -> when (fullScreenLyricSecondaryMode) {
-                "roma" -> "none"
-                else -> "roma"
-            }
-            else -> "none"
-        }
+    val handleSelectSecondaryMode: (String) -> Unit = { mode ->
         scope.launch {
-            settingsPreferences.saveFullScreenLyricSecondaryMode(nextMode)
+            if (hasJyutping) {
+                settingsPreferences.saveCantoneseLyricSecondaryMode(mode)
+            } else {
+                settingsPreferences.saveFullScreenLyricSecondaryMode(mode)
+            }
+        }
+    }
+    val handleJyutpingShowToneChange: (Boolean) -> Unit = { show ->
+        scope.launch {
+            settingsPreferences.saveFullScreenLyricJyutpingShowTone(show)
+        }
+    }
+    val handleJyutpingTailHighlightChange: (Boolean) -> Unit = { enabled ->
+        scope.launch {
+            settingsPreferences.saveFullScreenLyricJyutpingTailHighlight(enabled)
         }
     }
 
@@ -356,7 +367,10 @@ fun FullScreenLyricsView(
                         fontSize = effectiveLyricTextSize,
                         lyricsStyle = rememberPluginLyricsStyle(),
                         alignment = fullScreenLyricAlignment,
-                        secondaryMode = fullScreenLyricSecondaryMode,
+                        secondaryMode = effectiveSecondaryMode,
+                        jyutpingEligible = hasJyutping,
+                        jyutpingShowTone = fullScreenLyricJyutpingShowTone,
+                        jyutpingTailHighlight = fullScreenLyricJyutpingTailHighlight,
                         lineSpacing = fullScreenLyricLineSpacing,
                         secondarySpacing = fullScreenLyricSecondarySpacing,
                         advancedKaraokeEffect = fullScreenKaraokeAdvancedEffect,
@@ -460,10 +474,18 @@ fun FullScreenLyricsView(
                         playMode = playMode,
                         onToggleShuffle = onToggleShuffle,
                         onToggleRepeat = onToggleRepeat,
-                        secondaryMode = fullScreenLyricSecondaryMode,
+                        secondaryMode = effectiveSecondaryMode,
                         hasTranslation = hasTranslation,
                         hasRoma = hasRoma,
-                        onToggleSecondaryMode = handleToggleSecondaryMode,
+                        hasJyutping = hasJyutping,
+                        jyutpingShowTone = fullScreenLyricJyutpingShowTone,
+                        jyutpingTailHighlight = fullScreenLyricJyutpingTailHighlight,
+                        onSelectSecondaryMode = handleSelectSecondaryMode,
+                        onJyutpingShowToneChange = handleJyutpingShowToneChange,
+                        onJyutpingTailHighlightChange = handleJyutpingTailHighlightChange,
+                        onMenuExpandedChange = { showSecondaryMenu = it },
+                        playbackSpeed = playbackSpeed,
+                        onSpeedClick = onSpeedClick,
                         onShareLyrics = handleShareLyrics,
                         onLyricsSettingsClick = { showSettingsSheet = true },
                         isPersonalFm = isPersonalFm,
@@ -492,12 +514,15 @@ fun FullScreenLyricsView(
                 onAlignmentChange = { align ->
                     scope.launch { settingsPreferences.saveFullScreenLyricAlignment(align) }
                 },
-                secondaryMode = fullScreenLyricSecondaryMode,
-                onSecondaryModeChange = { mode ->
-                    scope.launch { settingsPreferences.saveFullScreenLyricSecondaryMode(mode) }
-                },
+                secondaryMode = effectiveSecondaryMode,
+                onSecondaryModeChange = handleSelectSecondaryMode,
                 hasTranslation = hasTranslation,
                 hasRoma = hasRoma,
+                hasJyutping = hasJyutping,
+                jyutpingShowTone = fullScreenLyricJyutpingShowTone,
+                onJyutpingShowToneChange = handleJyutpingShowToneChange,
+                jyutpingTailHighlight = fullScreenLyricJyutpingTailHighlight,
+                onJyutpingTailHighlightChange = handleJyutpingTailHighlightChange,
                 advancedKaraokeEffect = fullScreenKaraokeAdvancedEffect,
                 onAdvancedKaraokeEffectChange = { enabled ->
                     scope.launch { settingsPreferences.saveFullScreenKaraokeAdvancedEffect(enabled) }

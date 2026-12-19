@@ -283,7 +283,9 @@ internal fun layoutRubyUnits(
     maxWidth: Float,
     rubyGap: Float,
     textAlign: RubyHorizontalAlign,
-    splitOversized: ((MeasuredRubyUnit, Float) -> List<MeasuredRubyUnit>)? = null
+    splitOversized: ((MeasuredRubyUnit, Float) -> List<MeasuredRubyUnit>)? = null,
+    rubyHorizontalPadding: Float = 0f,
+    visualLineGap: Float = 0f
 ): RubyLyricLayout {
     if (units.isEmpty()) {
         return RubyLyricLayout(
@@ -307,9 +309,10 @@ internal fun layoutRubyUnits(
         units
     }
 
+    val safeRubyPadding = rubyHorizontalPadding.coerceAtLeast(0f)
     fun unitWidth(unit: MeasuredRubyUnit): Float {
         if (unit.rubySegments.isEmpty()) return unit.width
-        val rubyTotal = unit.rubySegments.sumOf { it.width.toDouble() }.toFloat()
+        val rubyTotal = unit.rubySegments.sumOf { it.width.toDouble() }.toFloat() + safeRubyPadding * 2f
         return maxOf(unit.width, rubyTotal)
     }
 
@@ -361,6 +364,7 @@ internal fun layoutRubyUnits(
     val maxContentWidth = lineWidths.maxOrNull() ?: 0f
     val containerWidth = if (maxWidth.isFinite()) maxWidth else maxContentWidth
     val safeGap = rubyGap.coerceAtLeast(0f)
+    val safeVisualLineGap = visualLineGap.coerceAtLeast(0f)
 
     var cursorY = 0f
     val placedLines = mutableListOf<RubyVisualLineLayout>()
@@ -370,6 +374,9 @@ internal fun layoutRubyUnits(
     val rubyLineLayouts = mutableListOf<LineLayout>()
 
     wrappedLines.forEachIndexed { lineIndex, lineUnits ->
+        if (lineIndex > 0) {
+            cursorY += safeVisualLineGap
+        }
         val hasRuby = lineUnits.any { it.rubySegments.isNotEmpty() }
         val maxBaseAscent = lineUnits.maxOf { it.baseline }
         val maxBaseDescent = lineUnits.maxOf { (it.height - it.baseline).coerceAtLeast(0f) }

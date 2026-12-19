@@ -585,6 +585,7 @@ internal val EnSettingsDetailStrings: SettingsDetailStrings = object : SettingsD
         override val creditQqMusicApi = "QQ Music API reference"
         override val creditMei = "QQ Music lyric parsing reference"
         override val creditAmllDb = "TTML word-by-word, duet, and backing lyric source"
+        override val creditToJyutping = "Standard Cantonese Jyutping lexicon and conversion algorithm"
         override val creditSPlayer = "Modern streaming player architecture inspiration"
         override val creditSpotify = "Mobile streaming UX and visual inspiration"
         override val creditNodeVibrant = "Color extraction algorithm reference"
@@ -618,6 +619,7 @@ internal val EnSettingsDetailStrings: SettingsDetailStrings = object : SettingsD
             "qq-music-api" -> creditQqMusicApi
             "Mei" -> creditMei
             "AMLL 歌词库" -> creditAmllDb
+            "ToJyutping" -> creditToJyutping
             "SPlayer" -> creditSPlayer
             "Spotify" -> creditSpotify
             "node-vibrant" -> creditNodeVibrant

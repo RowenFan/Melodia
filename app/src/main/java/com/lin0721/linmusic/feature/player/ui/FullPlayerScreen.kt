@@ -473,11 +473,7 @@ private fun FullPlayerScreenContent(
         }
     }
     val podcast by viewModel.podcastState.collectAsStateWithLifecycle()
-    val openSpeedPicker: (() -> Unit)? = if (podcast.isPodcast) {
-        { showSpeedSheet = true }
-    } else {
-        null
-    }
+    val openSpeedPicker: () -> Unit = { showSpeedSheet = true }
     val onSelectPodcastSpeed: (Float) -> Unit = { speed ->
         viewModel.playerManager.setPlaybackSpeed(speed)
         if (exclusiveOutput && PodcastSpeedPolicy.normalize(speed) != PodcastSpeedPolicy.DEFAULT_SPEED) {
@@ -583,6 +579,11 @@ private fun FullPlayerScreenContent(
     val fullScreenLyricTextSize by settingsPreferences.fullScreenLyricTextSize.collectAsStateWithLifecycle(initialValue = 22)
     val fullScreenLyricAlignment by settingsPreferences.fullScreenLyricAlignment.collectAsStateWithLifecycle(initialValue = "left")
     val fullScreenLyricSecondaryMode by settingsPreferences.fullScreenLyricSecondaryMode.collectAsStateWithLifecycle(initialValue = "translation")
+    val cantoneseLyricSecondaryMode by settingsPreferences.cantoneseLyricSecondaryMode.collectAsStateWithLifecycle(
+        initialValue = com.lin0721.linmusic.feature.player.presentation.LYRIC_SECONDARY_MODE_JYUTPING
+    )
+    val fullScreenLyricJyutpingShowTone by settingsPreferences.fullScreenLyricJyutpingShowTone.collectAsStateWithLifecycle(initialValue = false)
+    val fullScreenLyricJyutpingTailHighlight by settingsPreferences.fullScreenLyricJyutpingTailHighlight.collectAsStateWithLifecycle(initialValue = false)
     val fullScreenKaraokeAdvancedEffect by settingsPreferences.fullScreenKaraokeAdvancedEffect.collectAsStateWithLifecycle(initialValue = true)
     val fullScreenLyricSpringScroll by settingsPreferences.fullScreenLyricSpringScroll.collectAsStateWithLifecycle(initialValue = false)
     val neteaseLyricsEnabled by settingsPreferences.neteaseLyricsEnabled.collectAsStateWithLifecycle(initialValue = true)
@@ -592,28 +593,35 @@ private fun FullPlayerScreenContent(
     val fullScreenLyricSecondarySpacing by settingsPreferences.fullScreenLyricSecondarySpacing.collectAsStateWithLifecycle(initialValue = 6)
     val fullScreenLyricKeepScreenOn by settingsPreferences.fullScreenLyricKeepScreenOn.collectAsStateWithLifecycle(initialValue = false)
 
+    val songLanguage = songDetailState.songWiki?.language.orEmpty()
     val hasTranslation = remember(songDetailState.lyrics) { songDetailState.lyrics.any { it.translation != null } }
     val hasRoma = remember(songDetailState.lyrics) { songDetailState.lyrics.any { it.roma != null } }
+    val hasJyutping = remember(songDetailState.lyrics, songLanguage, currentTrack.title) {
+        com.lin0721.linmusic.core.player.domain.JyutpingConverter.isCantoneseTrack(
+            lines = songDetailState.lyrics,
+            songLanguage = songLanguage,
+            title = currentTrack.title
+        )
+    }
+    val effectiveSecondaryMode = if (hasJyutping) cantoneseLyricSecondaryMode else fullScreenLyricSecondaryMode
 
-    val handleToggleSecondaryMode: () -> Unit = {
-        val nextMode = when {
-            hasTranslation && hasRoma -> when (fullScreenLyricSecondaryMode) {
-                "translation" -> "roma"
-                "roma" -> "none"
-                else -> "translation"
-            }
-            hasTranslation -> when (fullScreenLyricSecondaryMode) {
-                "translation" -> "none"
-                else -> "translation"
-            }
-            hasRoma -> when (fullScreenLyricSecondaryMode) {
-                "roma" -> "none"
-                else -> "roma"
-            }
-            else -> "none"
-        }
+    val handleSelectSecondaryMode: (String) -> Unit = { mode ->
         coroutineScope.launch {
-            settingsPreferences.saveFullScreenLyricSecondaryMode(nextMode)
+            if (hasJyutping) {
+                settingsPreferences.saveCantoneseLyricSecondaryMode(mode)
+            } else {
+                settingsPreferences.saveFullScreenLyricSecondaryMode(mode)
+            }
+        }
+    }
+    val handleJyutpingShowToneChange: (Boolean) -> Unit = { show ->
+        coroutineScope.launch {
+            settingsPreferences.saveFullScreenLyricJyutpingShowTone(show)
+        }
+    }
+    val handleJyutpingTailHighlightChange: (Boolean) -> Unit = { enabled ->
+        coroutineScope.launch {
+            settingsPreferences.saveFullScreenLyricJyutpingTailHighlight(enabled)
         }
     }
 
@@ -1490,10 +1498,15 @@ private fun FullPlayerScreenContent(
                         qualityLabel = qualityLabel,
                         onQualityClick = { showQualityDetailSheet = true },
                         showLyricsControls = !podcast.isPodcast,
-                        secondaryMode = fullScreenLyricSecondaryMode,
+                        secondaryMode = effectiveSecondaryMode,
                         hasTranslation = hasTranslation,
                         hasRoma = hasRoma,
-                        onToggleSecondaryMode = handleToggleSecondaryMode,
+                        hasJyutping = hasJyutping,
+                        jyutpingShowTone = fullScreenLyricJyutpingShowTone,
+                        jyutpingTailHighlight = fullScreenLyricJyutpingTailHighlight,
+                        onSelectSecondaryMode = handleSelectSecondaryMode,
+                        onJyutpingShowToneChange = handleJyutpingShowToneChange,
+                        onJyutpingTailHighlightChange = handleJyutpingTailHighlightChange,
                         onLyricsSettingsClick = { showLyricsSettingsSheet = true },
                         playerButtonLayout = playerButtonLayout,
                         onMoreClick = { showMoreOptionsSheet = true },
@@ -1508,6 +1521,7 @@ private fun FullPlayerScreenContent(
                 },
                 lyrics = songDetailState.lyrics,
                 isLyricsLoading = songDetailState.isLyricsLoading,
+                jyutpingEligible = hasJyutping,
                 currentLyricIndex = currentLyricIndex,
                 activeLyricIndices = activeLyricIndices,
                 // 宽屏两栏的歌词直接铺在页面上，浅色下未唱到的行改用三级文字色
@@ -1570,6 +1584,7 @@ private fun FullPlayerScreenContent(
             coverUrl = coverUrl,
             songLink = songLink,
             songId = shareSongId,
+            songLanguage = songLanguage,
             hazeState = hazeState,
             isPlaying = isPlaying,
             currentPositionProvider = currentPositionProvider,
@@ -1587,6 +1602,8 @@ private fun FullPlayerScreenContent(
             onToggleShuffle = viewModel.playerManager::toggleShuffle,
             onToggleRepeat = viewModel.playerManager::toggleRepeat,
             onMoreClick = { showMoreOptionsSheet = true },
+            playbackSpeed = playbackSpeed,
+            onSpeedClick = openSpeedPicker,
             isPersonalFm = isPersonalFm,
             onTrashFm = viewModel::trashCurrentFmSong,
             onNavigateToPrivateChat = { uid ->
@@ -1905,12 +1922,15 @@ private fun FullPlayerScreenContent(
                 onAlignmentChange = { align ->
                     coroutineScope.launch { settingsPreferences.saveFullScreenLyricAlignment(align) }
                 },
-                secondaryMode = fullScreenLyricSecondaryMode,
-                onSecondaryModeChange = { mode ->
-                    coroutineScope.launch { settingsPreferences.saveFullScreenLyricSecondaryMode(mode) }
-                },
+                secondaryMode = effectiveSecondaryMode,
+                onSecondaryModeChange = handleSelectSecondaryMode,
                 hasTranslation = hasTranslation,
                 hasRoma = hasRoma,
+                hasJyutping = hasJyutping,
+                jyutpingShowTone = fullScreenLyricJyutpingShowTone,
+                onJyutpingShowToneChange = handleJyutpingShowToneChange,
+                jyutpingTailHighlight = fullScreenLyricJyutpingTailHighlight,
+                onJyutpingTailHighlightChange = handleJyutpingTailHighlightChange,
                 advancedKaraokeEffect = fullScreenKaraokeAdvancedEffect,
                 onAdvancedKaraokeEffectChange = { enabled ->
                     coroutineScope.launch { settingsPreferences.saveFullScreenKaraokeAdvancedEffect(enabled) }

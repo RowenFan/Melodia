@@ -37,7 +37,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.lin0721.linmusic"
+        val appIdSuffixProp = (project.findProperty("appIdSuffix") as String?)?.trim().orEmpty()
+        val appLabelProp = (project.findProperty("appLabel") as String?)?.trim().orEmpty()
+        applicationId = "com.lin0721.linmusic$appIdSuffixProp"
+        manifestPlaceholders["appLabel"] = appLabelProp.ifEmpty { "@string/app_name" }
         minSdk = 26
         targetSdk = 36
         // CI 打 tag 发布时通过 -PreleaseVersionCode/-PreleaseVersionName 覆盖，本地构建保持默认值
